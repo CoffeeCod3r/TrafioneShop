@@ -443,17 +443,56 @@ export async function searchWebWithClaude(
     );
     const parsed = savePicksSchema.safeParse(save?.input);
     if (parsed.success) {
-      picks = parsed.data.picks.flatMap((item) => {
-        const pick = rawWebPickSchema.safeParse(item);
-        return pick.success ? [pick.data] : [];
+      ({ picks, summary } = readPicks(parsed.data, paid));
+    } else if (fetchedPages.length > 0) {
+      // The answer ended without a valid save (out of fetches or cut by max_tokens after long page contents),
+      // although pages WERE opened: one more request makes the model save what it opened. No new searches or
+      // fetches are possible (tool_choice forces the save) and the verification still accepts only pages that
+      // were really fetched in this run. Retried once on a bad format (Zod).
+      const kept = message.content.filter((block) => block.type !== "tool_use") as Anthropic.ContentBlockParam[];
+      messages.push({ role: "assistant", content: kept.length > 0 ? kept : [{ type: "text", text: "(wyniki powyżej)" }] });
+      messages.push({
+        role: "user",
+        content: `Bez kolejnych wyszukiwań i pobrań: wywołaj teraz ${SAVE_WEB_PICKS_TOOL_NAME} z produktami ze stron, które otworzyłeś narzędziem web_fetch (cena i dostępność z tych stron). Jeśli żadna strona nie była stroną produktu, zapisz pustą listę.`,
       });
-      const text = parsed.data.summary?.trim();
-      summary = !paid && text && text.length >= 20 ? text.slice(0, 500) : null;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const forced = await client.messages.create(
+          {
+            model,
+            max_tokens: Math.max(input.maxTokens ?? SEARCH_LIMITS[input.kind].maxTokens, 4_000),
+            system,
+            tools: buildTools(1, 1),
+            tool_choice: { type: "tool", name: SAVE_WEB_PICKS_TOOL_NAME },
+            messages,
+          },
+          { timeout: REQUEST_TIMEOUT_MS },
+        );
+        usage.inputTokens += forced.usage.input_tokens;
+        usage.outputTokens += forced.usage.output_tokens;
+        stopReason = `forced_save:${forced.stop_reason ?? "?"}`;
+        const forcedSave = forced.content.find(
+          (block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === SAVE_WEB_PICKS_TOOL_NAME,
+        );
+        const forcedParsed = savePicksSchema.safeParse(forcedSave?.input);
+        if (forcedParsed.success) {
+          ({ picks, summary } = readPicks(forcedParsed.data, paid));
+          break;
+        }
+      }
     }
     break;
   }
 
   return { picks, fetchedPages, summary, usage: [usage], stopReason };
+}
+
+function readPicks(data: { picks: unknown[]; summary?: string | null }, paid: boolean): { picks: RawWebPick[]; summary: string | null } {
+  const picks = data.picks.flatMap((item) => {
+    const pick = rawWebPickSchema.safeParse(item);
+    return pick.success ? [pick.data] : [];
+  });
+  const text = data.summary?.trim();
+  return { picks, summary: !paid && text && text.length >= 20 ? text.slice(0, 500) : null };
 }
 
 const dedicationsOutputSchema = z.object({ dedications: dedicationsSchema });

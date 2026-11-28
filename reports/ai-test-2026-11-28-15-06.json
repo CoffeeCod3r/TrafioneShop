@@ -1,0 +1,618 @@
+{
+  "startedAt": "2026-11-28T15:06:33.563Z",
+  "passRate": 0.453125,
+  "rows": [
+    {
+      "persona": "przygotowanie",
+      "test": "konfiguracja",
+      "status": "OSTRZ",
+      "details": "zastępniki tylko dla serwera testowego (nieużywane w testach): RESEND_API_KEY, NEXT_PUBLIC_POSTHOG_KEY",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P1 tata-wędkarz do 100 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: wędkarstwo, turystyka, narzędzia, podróże, kemping, relaks",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P1 tata-wędkarz do 100 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 8.289,
+      "costPln": 0.45487000000000005,
+      "severity": 1
+    },
+    {
+      "persona": "P1 tata-wędkarz do 100 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.castorama.pl: error/http_5xx; www.castorama.pl: error/http_5xx; www.ceneo.pl: 3 produkty",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P1 tata-wędkarz do 100 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P1 tata-wędkarz do 100 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "2/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P2 dziewczyna, fanka anime, do 200 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: anime, komiksy, książki, rysowanie, kreatywność, filmy, rękodzieło, gadżety",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P2 dziewczyna, fanka anime, do 200 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.627,
+      "costPln": 0.3040284,
+      "severity": 1
+    },
+    {
+      "persona": "P2 dziewczyna, fanka anime, do 200 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: 3 produkty; www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data); www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data)",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P2 dziewczyna, fanka anime, do 200 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P2 dziewczyna, fanka anime, do 200 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "2/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P3 kolega gracz do 50 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: gry, gadżety, technologia, humor",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P3 kolega gracz do 50 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 4.356,
+      "costPln": 0.4685988,
+      "severity": 1
+    },
+    {
+      "persona": "P3 kolega gracz do 50 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "3/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.castorama.pl: error/http_5xx",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P3 kolega gracz do 50 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P3 kolega gracz do 50 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "4/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P4 mama-ogrodniczka do 100 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: ogród, rośliny, relaks, dom, narzędzia, świece",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P4 mama-ogrodniczka do 100 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.988,
+      "costPln": 0.2291128,
+      "severity": 1
+    },
+    {
+      "persona": "P4 mama-ogrodniczka do 100 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.castorama.pl: error/http_5xx; www.ceneo.pl: 3 produkty; www.leroymerlin.pl: sklep blokuje roboty, nie da się sprawdzić",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P4 mama-ogrodniczka do 100 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P4 mama-ogrodniczka do 100 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "2/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P5 babcia do 100 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: herbata, książki, relaks, dom, świece",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P5 babcia do 100 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.264,
+      "costPln": 0.5248524,
+      "severity": 1
+    },
+    {
+      "persona": "P5 babcia do 100 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.pakamera.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.pakamera.pl: spoza allowed_shops; www.ceneo.pl: 3 produkty",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P5 babcia do 100 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P5 babcia do 100 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "0/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P6 szef do 200 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: kawa, książki, zegarki, biuro, premium, świece, relaks",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P6 szef do 200 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.896,
+      "costPln": 0.583196,
+      "severity": 1
+    },
+    {
+      "persona": "P6 szef do 200 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; cupandyou.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; cupandyou.pl: spoza allowed_shops; www.wittchen.com: sklep blokuje roboty, nie da się sprawdzić",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P6 szef do 200 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "4/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P6 szef do 200 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "1/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P7 osoba, która ma wszystko, do 200 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: podróże, relaks, kreatywność, spa",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P7 osoba, która ma wszystko, do 200 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 2.624,
+      "costPln": 0.5520212,
+      "severity": 1
+    },
+    {
+      "persona": "P7 osoba, która ma wszystko, do 200 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: 4 produkty; www.empik.com: brak danych produktu na stronie (no_structured_data)",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P7 osoba, która ma wszystko, do 200 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P7 osoba, która ma wszystko, do 200 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "1/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P8 prezent last minute do 100 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: sport, muzyka, gadżety, fitness, bieganie",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P8 prezent last minute do 100 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.09,
+      "costPln": 0.475132,
+      "severity": 1
+    },
+    {
+      "persona": "P8 prezent last minute do 100 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.ceneo.pl: 5 produkty",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P8 prezent last minute do 100 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P8 prezent last minute do 100 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "0/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P9 budżet 500 zł",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: gotowanie, kawa, dom, dekoracje, eko",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P9 budżet 500 zł",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.568,
+      "costPln": 0.561656,
+      "severity": 1
+    },
+    {
+      "persona": "P9 budżet 500 zł",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "0/5 sprawdzone; www.pakamera.pl: spoza allowed_shops; www.pakamera.pl: spoza allowed_shops; www.ceneo.pl: spoza allowed_shops; www.pakamera.pl: spoza allowed_shops; www.pakamera.pl: spoza allowed_shops; www.pakamera.pl: 4 produkty",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P9 budżet 500 zł",
+      "test": "4 dopasowanie",
+      "status": "OK",
+      "details": "5/5 pasuje do zainteresowań",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P9 budżet 500 zł",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "0/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P10 sprzeczne odpowiedzi",
+      "test": "1 profil",
+      "status": "OK",
+      "details": "2 zdania, tagi: relaks, spa, kawa, słodycze, podróże, gadżety, świece",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P10 sprzeczne odpowiedzi",
+      "test": "2 wyszukiwanie",
+      "status": "BŁĄD",
+      "details": "źródło wyniku: catalog_fallback (oczekiwane web)",
+      "seconds": 3.295,
+      "costPln": 0.5972040000000001,
+      "severity": 1
+    },
+    {
+      "persona": "P10 sprzeczne odpowiedzi",
+      "test": "3 produkty i linki",
+      "status": "BŁĄD",
+      "details": "1/5 sprawdzone; www.ceneo.pl: spoza allowed_shops; cupandyou.pl: spoza allowed_shops; www.castorama.pl: error/http_5xx; www.coffeedesk.pl: sold_out",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P10 sprzeczne odpowiedzi",
+      "test": "4 dopasowanie",
+      "status": "OSTRZ",
+      "details": "sprzeczne odpowiedzi: 2/5 pasuje do zainteresowań (do oceny ręcznej)",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P10 sprzeczne odpowiedzi",
+      "test": "5 zapis w products",
+      "status": "BŁĄD",
+      "details": "3/5 jako network=direct",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P1 tata-wędkarz do 100 zł",
+      "test": "6 pamięć wyników",
+      "status": "BŁĄD",
+      "details": "źródło null, wpisów ai_usage 1, wyszukiwań 0, 3.4 s",
+      "seconds": 3.393,
+      "costPln": 0.0018584,
+      "severity": 1
+    },
+    {
+      "persona": "C zdjęcia",
+      "test": "zdjęcia",
+      "status": "OSTRZ",
+      "details": "pominięte: brak plików JPEG w scripts/fixtures/photos (neutralne, bez ludzi)",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P1 płatne (pojedyncze)",
+      "test": "B webhook",
+      "status": "OK",
+      "details": "HTTP 200",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P1 płatne (pojedyncze)",
+      "test": "B wynik płatny",
+      "status": "BŁĄD",
+      "details": "status refunded",
+      "seconds": 86.34,
+      "costPln": 0.7571924,
+      "severity": 0
+    },
+    {
+      "persona": "P2 płatne (pojedyncze)",
+      "test": "B webhook",
+      "status": "OK",
+      "details": "HTTP 200",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P2 płatne (pojedyncze)",
+      "test": "B 10 produktów, bez powtórek, ≤10 wyszukiwań",
+      "status": "BŁĄD",
+      "details": "5 produktów zamiast 10",
+      "seconds": 81.574,
+      "costPln": 0.719842,
+      "severity": 1
+    },
+    {
+      "persona": "P2 płatne (pojedyncze)",
+      "test": "B linki i ceny",
+      "status": "OSTRZ",
+      "details": "0/5 sprawdzone; www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data); www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data); www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data); www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data); www.sklepplastyczny.pl: brak danych produktu na stronie (no_structured_data)",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P2 płatne (pojedyncze)",
+      "test": "B 3 dedykacje",
+      "status": "OK",
+      "details": "3 dedykacje po polsku, do 25 słów",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P5 płatne (pakiet 10)",
+      "test": "B webhook pakietu",
+      "status": "OK",
+      "details": "HTTP 200",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P5 płatne (pakiet 10)",
+      "test": "B wynik płatny",
+      "status": "BŁĄD",
+      "details": "status none",
+      "seconds": 424.794,
+      "costPln": 0.9489232000000001,
+      "severity": 0
+    },
+    {
+      "persona": "P5 płatne (pakiet 10)",
+      "test": "B pakiet: zużycie 1. wyszukiwania",
+      "status": "BŁĄD",
+      "details": "pozostało 10/10",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 2
+    },
+    {
+      "persona": "P5 płatne (pakiet 10)",
+      "test": "B pakiet: 11. próba odrzucona",
+      "status": "OK",
+      "details": "HTTP 409",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 1
+    },
+    {
+      "persona": "P5 płatne (pakiet 10)",
+      "test": "B pakiet: 2 równoczesne użycia, 1 kredyt",
+      "status": "OK",
+      "details": "odpowiedzi 409 i 200, pozostało 0",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P5 płatne (pakiet 10)",
+      "test": "B niepowodzenie: kredyt pakietu wraca",
+      "status": "OK",
+      "details": "callback HTTP 200, pozostało 1",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P4 płatne (wymuszone niepowodzenie)",
+      "test": "B niepowodzenie: zwrot pieniędzy",
+      "status": "OK",
+      "details": "callback HTTP 200, zwrotów w Stripe 1, zakup: refunded",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P4 płatne (wymuszone niepowodzenie)",
+      "test": "B po zwrocie wynik się nie zmienia",
+      "status": "OK",
+      "details": "końcowy status wyniku: refunded",
+      "seconds": 0,
+      "costPln": 0,
+      "severity": 0
+    },
+    {
+      "persona": "P3 kolega gracz do 50 zł",
+      "test": "7 dzienny limit",
+      "status": "OK",
+      "details": "źródło catalog_budget, produktów 5, wyszukiwań 0",
+      "seconds": 6.89,
+      "costPln": 0.004562,
+      "severity": 1
+    }
+  ]
+}
