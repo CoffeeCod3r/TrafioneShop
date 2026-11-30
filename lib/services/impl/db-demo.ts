@@ -424,7 +424,7 @@ export function createDemoRepos(): Repos {
                 p.in_stock &&
                 p.price_pln >= minPrice &&
                 p.price_pln <= maxPrice &&
-                (p.status === "active" || (p.status === "pending" && ["webepartners", "awin", "demo"].includes(p.network))) &&
+                ((p.status ?? "active") === "active" || (p.status === "pending" && ["webepartners", "awin", "demo"].includes(p.network))) &&
                 !(p.recipients ?? []).includes("none") &&
                 linkAllowed(p.affiliate_url),
             )

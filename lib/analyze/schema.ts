@@ -9,7 +9,7 @@ export const analyzePhotoSchema = z.object({
   mediaType: z.literal("image/jpeg"),
   base64: z
     .string()
-    .max(PHOTO_MAX_BASE64_LENGTH, "Zdjęcie jest za duże (maks. 300 KB).")
+    .max(PHOTO_MAX_BASE64_LENGTH, "Zdjęcie jest za duże (maks. 200 KB).")
     .regex(/^[A-Za-z0-9+/]+={0,2}$/, "Nieprawidłowy format zdjęcia.")
     // Every JPEG starts with FF D8 FF, which is "/9j/" in base64.
     .refine((value) => value.startsWith("/9j/"), "Nieprawidłowy format zdjęcia."),

@@ -191,6 +191,76 @@ const merged = score.applyDescription(score.wantedFromQuiz({ ...answers, recipie
 check(merged.gender === "m" && merged.age === 15 && merged.interests.includes("gry"), "opis uzupełnia płeć, wiek i zainteresowania (x3)");
 check(score.applyDescription(wanted, parseDescription("brat")).gender === "f", "płeć z quizu (dziewczyna) ma pierwszeństwo przed opisem");
 
+console.log("\nWalidacja id z AI (ai_pick)");
+const aiPick = await import("../lib/recommend/ai-pick.ts");
+const cands = Array.from({ length: 8 }, (_, index) => ({ id: `c${index + 1}`, name: `Kandydat ${index + 1}`, tags: ["koty"], price: 50 }));
+const v1 = aiPick.validateFreePicks(
+  {
+    photo_shows_child: false,
+    picks: [
+      { id: 3, reason: "Pasuje do kotów." },
+      { id: 99, reason: "Spoza listy." },
+      { id: 3, reason: "Powtórka." },
+      { id: "5", reason: "x".repeat(300) },
+      { id: 0, reason: "Zero." },
+    ],
+  },
+  cands,
+);
+check(v1.valid && v1.picks.map((pick) => pick.productId).join() === "c3,c5", "id spoza listy, 0 i powtórka odrzucone");
+check(v1.picks[1].reason.length <= 120, "uzasadnienie przycięte do 120 znaków");
+check(!aiPick.validateFreePicks({ foo: 1 }, cands).valid, "zły kształt odpowiedzi -> nieważna (jedna ponowna próba)");
+const filled = aiPick.completePicks(v1.picks, cands.slice(0, 5).map((item) => ({ productId: item.id, reason: "algo" })));
+check(filled.length === 5 && filled[0].productId === "c3" && new Set(filled.map((pick) => pick.productId)).size === 5, "brakujące miejsca uzupełnione z rankingu algorytmu, bez powtórek");
+const userText = aiPick.buildUserText({ ...answers, description: "lubi <script> koty ".repeat(30) }, cands, false);
+check(!userText.includes("<script>") && /<opis_od_uzytkownika>[^<]{0,200}<\/opis_od_uzytkownika>/.test(userText), "opis bez nawiasów ostrych, max 200 znaków");
+check(userText.split("\n").some((line) => line.startsWith("1|Kandydat 1|koty|50 zł")), "kandydaci jako linie nr|nazwa|tagi|cena");
+check(aiPick.FREE_PICK_MAX_TOKENS === 600 && aiPick.FREE_PICK_TIMEOUT_MS === 12_000, "max_tokens 600, timeout 12 s");
+check(!JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL).includes("web_"), "bez narzędzi web");
+const approxTokens = Math.ceil((aiPick.FREE_PICK_SYSTEM_PROMPT.length + JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL).length + userText.length) / 3.5);
+check(approxTokens < 4000, `wejście bez zdjęcia < 4000 tokenów (szac. ${approxTokens})`);
+
+console.log("\nPipeline (demo baza, AI podstawione)");
+const { runPipeline } = await import("../lib/recommend/pipeline.ts");
+type PickFree = Parameters<typeof runPipeline>[1]["pickFree"];
+let aiCalls = 0;
+const goodAi: PickFree = async ({ candidates }) => {
+  aiCalls++;
+  return {
+    picks: [{ productId: candidates[candidates.length - 1].id, reason: "Wybrane przez AI." }],
+    photoShowsChild: false,
+    valid: true,
+    error: false,
+    usage: [{ step: "free_pick", model: "test", inputTokens: 1000, outputTokens: 100, costUsd: 0.00015 }],
+  };
+};
+const failingAi: PickFree = async () => {
+  aiCalls++;
+  return { picks: [], photoShowsChild: false, valid: false, error: true, usage: [] };
+};
+const childAi: PickFree = async (request) => ({ ...(await goodAi(request)), photoShowsChild: true });
+const gateOk = async () => "ok" as const;
+const demoAnswers: QuizAnswers = { ...answers, recipient: "mom", interests: ["kawa", "gotowanie", "książki"] };
+
+aiCalls = 0;
+const p1 = await runPipeline({ answers: demoAnswers, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+check(p1.path === "algo" && aiCalls === 0 && p1.picks.length === 5, "sam quiz -> algo, 0 wywołań AI, 5 propozycji");
+check(p1.recommendation.ms < 300, `algorytm < 300 ms (${p1.recommendation.ms} ms, demo)`);
+const p2 = await runPipeline({ answers: { ...demoAnswers, description: "kawosz, lubi gotować" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+check(p2.path === "algo_kw" && aiCalls === 0, "opis rozpoznany -> algo_kw, 0 wywołań AI");
+const p3 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+check(p3.path === "ai_pick" && p3.freeSource === "ai_pick" && aiCalls === 1 && p3.picks.length === 5, "nierozpoznany opis -> ai_pick, 1 wywołanie, 5 propozycji");
+check(p3.aiCandidates > 5 && p3.aiCandidates <= 25, `do AI max 25 kandydatów (${p3.aiCandidates})`);
+const p4 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: failingAi, aiGate: gateOk });
+check(p4.freeSource === "ai_fallback" && p4.picks.length === 5 && p4.usage.length === 0, "błąd/timeout AI -> wynik algorytmu (5 propozycji)");
+aiCalls = 0;
+const p5 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: async () => "budget" });
+check(p5.path === "algo_kw" && p5.freeSource === "ai_budget" && aiCalls === 0, "dzienny budżet -> algorytm (algo_kw), bez AI");
+const p6 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: async () => "limit" });
+check(p6.path === "algo" && p6.freeSource === "ai_limit", "limit 5/h -> algorytm (algo), bez AI");
+const p7 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: childAi, aiGate: gateOk });
+check(p7.freeSource === "ai_fallback" && p7.notice?.startsWith("Nie analizujemy zdjęć dzieci") === true, "zdjęcie dziecka -> wynik z odpowiedzi + komunikat");
+
 rmSync(tempDir, { recursive: true, force: true });
 console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

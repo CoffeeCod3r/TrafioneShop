@@ -1,27 +1,24 @@
 /**
- * Free result, "algorithm first" (FREE_ENGINE=algo):
- *   algo     quiz only, no description, no photo                         -> no AI call
- *   algo_kw  description fully recognized by the dictionary (keywords.ts) -> no AI call
- * Returns null for requests this engine does not handle yet (they keep the legacy flow).
- * PRIVACY: never logs or stores the description text or the photo. Unknown description words (no names, no digits,
- * max 5) are counted in unknown_keywords without any link to the result or the visitor.
+ * Free result, "algorithm first" (FREE_ENGINE=algo): lib/recommend/pipeline.ts plus the request plumbing
+ * (saving the result, AI usage, unknown description words).
+ * PRIVACY: never logs or stores the description text or the photo. The photo only goes to the AI call. Unknown
+ * description words (no names, no digits, max 5) are counted in unknown_keywords with no link to the result or visitor.
  */
 import { randomUUID } from "node:crypto";
 
 import { after } from "next/server";
 
+import { recordAiUsage } from "@/lib/ai/usage";
 import type { StyleProfile } from "@/lib/analyze/schema";
 import type { FreeSource, ResultPath } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { describeError, logEvent } from "@/lib/log";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import { createResult } from "@/lib/results";
-import type { Photo } from "@/lib/services/ai";
+import { getAi, type Photo } from "@/lib/services/ai";
 import { getRepos } from "@/lib/services/db";
 
-import { parseDescription } from "./keywords";
-import { choosePath } from "./path";
-import { applyDescription, profileText, recommend, wantedFromQuiz } from "./score";
+import { runPipeline, type AiGate } from "./pipeline";
 
 export type FreeOutcome = {
   resultId: string;
@@ -47,29 +44,41 @@ export async function runFreeAlgo(input: {
   answers: QuizAnswers;
   photo: Photo | null;
   source: string | null | undefined;
-}): Promise<FreeOutcome | null> {
+  /** Budget and rate-limit check before the AI call (ai_pick only). */
+  aiGate?: () => Promise<AiGate>;
+}): Promise<FreeOutcome> {
+  const started = performance.now();
   const { answers, photo, source } = input;
-  const description = answers.description?.trim() ?? "";
-  const parsed = description ? parseDescription(description) : null;
-  if (parsed) recordUnknown(parsed.unknown);
-
-  const path = choosePath({ photo: photo !== null, parsed, mode: getEnv().DESCRIPTION_AI_MODE });
-  if (path === "ai_pick") return null;
-
-  const wanted = parsed ? applyDescription(wantedFromQuiz(answers), parsed) : wantedFromQuiz(answers);
   const id = randomUUID();
-  const recommendation = await recommend(wanted, id);
-  const profile: StyleProfile = { styleProfile: profileText(wanted), tags: wanted.interests, avoid: wanted.avoid };
+  const result = await runPipeline(
+    { answers, photo, descriptionMode: getEnv().DESCRIPTION_AI_MODE, seed: id },
+    {
+      pickFree: (request) => getAi().pickFree(request),
+      aiGate: input.aiGate ?? (async () => "ok"),
+      log: (event, data) => logEvent(event, data),
+    },
+  );
+  if (result.parsed) recordUnknown(result.parsed.unknown);
+
+  const profile: StyleProfile = { styleProfile: result.styleProfile, tags: result.wanted.interests, avoid: result.wanted.avoid };
   const saved = await createResult({
     id,
     answers,
     profile,
-    picks: recommendation.picks,
-    summary: recommendation.summary,
+    picks: result.picks,
+    summary: result.summary,
     source,
-    freeSource: path,
-    path,
+    freeSource: result.freeSource,
+    path: result.path,
   });
-  logEvent("analyze.done", { freeSource: path, path, ms: recommendation.ms, picks: recommendation.picks.length });
-  return { resultId: saved.id, refCode: saved.refCode, profile, path, freeSource: path };
+  if (result.usage.length > 0) await recordAiUsage(result.usage, saved.id, result.path);
+  logEvent("analyze.done", {
+    freeSource: result.freeSource,
+    path: result.path,
+    withPhoto: photo !== null,
+    algoMs: result.recommendation.ms,
+    ms: Math.round(performance.now() - started),
+    picks: result.picks.length,
+  });
+  return { resultId: saved.id, refCode: saved.refCode, profile, path: result.path, freeSource: result.freeSource, notice: result.notice };
 }

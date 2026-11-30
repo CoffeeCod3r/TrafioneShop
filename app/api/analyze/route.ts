@@ -22,8 +22,8 @@ import { getCaptcha } from "@/lib/services/captcha";
 // Profile (with possible retries) + picks (with retry) + DB writes.
 export const maxDuration = 90;
 
-/** 300 KB photo + answers + token, with headroom. */
-const MAX_BODY_BYTES = 360 * 1024;
+/** 200 KB photo (base64) + answers + token, with headroom. */
+const MAX_BODY_BYTES = 260 * 1024;
 
 const DEVICE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -145,7 +145,9 @@ export async function POST(request: Request) {
         device.isNew ? { headers: { "set-cookie": deviceCookie(device.id, env.NODE_ENV === "production") } } : undefined,
       );
 
-    // 4a. Algorithm first (FREE_ENGINE=algo, lib/recommend): the requests it handles never reach the flow below.
+    // 4a. Algorithm first (FREE_ENGINE=algo, the default; lib/recommend/free.ts): every free request ends here.
+    //     algo / algo_kw use no AI at all; ai_pick makes one Haiku call and falls back to the algorithm on any error.
+    //     FREE_ENGINE=legacy keeps the flow below (warm path, profile, web search or catalog picks).
     if (env.FREE_ENGINE === "algo") {
       const outcome = await runStep("algo", () => runFreeAlgo({ answers, photo: photo ?? null, source }));
       if (outcome) {

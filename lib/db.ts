@@ -35,7 +35,7 @@ export type FreeSource =
 /** Which free path made a result (lib/recommend): no AI (algo, algo_kw), one Haiku call (ai_pick), or paid. */
 export type ResultPath = "algo" | "algo_kw" | "ai_pick" | "paid";
 export type PurchaseStatus = "paid" | "refunded";
-export type AiUsageStep = "profile" | "picks" | "web_search" | "dedications" | "free_web_search" | "catalog_build" | "catalog_tag";
+export type AiUsageStep = "profile" | "picks" | "web_search" | "dedications" | "free_web_search" | "catalog_build" | "catalog_tag" | "free_pick";
 export type ProductStatus = "active" | "pending" | "out_of_stock" | "broken";
 export type ProductSource = "catalog_build" | "feed" | "web_search" | "manual";
 

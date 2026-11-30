@@ -1,4 +1,5 @@
 import { writeDedicationsWithClaude } from "@/lib/ai/dedications";
+import { pickFreeWithClaude } from "@/lib/ai/free-pick";
 import { choosePicks } from "@/lib/ai/picks";
 import { analyzeProfile } from "@/lib/ai/profile";
 import { searchWebWithClaude } from "@/lib/ai/web-search-claude";
@@ -10,6 +11,7 @@ export function createRealAi(): AiService {
     analyzeProfile,
     pickProducts: choosePicks,
     webSearch: searchWebWithClaude,
+    pickFree: pickFreeWithClaude,
     writeDedications: writeDedicationsWithClaude,
   };
 }
