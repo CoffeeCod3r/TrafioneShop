@@ -1,0 +1,162 @@
+/**
+ * Tests of the free "algorithm first" path (no network, no AI, temporary demo database):
+ *
+ *   npm run test:recommend
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const tempDir = mkdtempSync(path.join(tmpdir(), "recommend-test-"));
+process.env.DEMO_DB_PATH = path.join(tempDir, "db.json");
+process.env.REAL_DB = "false";
+process.env.MOCK_MODE = "true";
+
+const score = await import("../lib/recommend/score.ts");
+const { ruleTags, rulesAreEnough } = await import("../lib/recommend/rules.ts");
+const { parseRecTags } = await import("../lib/recommend/taxonomy.ts");
+const { parseTagOutput } = await import("../lib/recommend/tag-ai.ts");
+type Row = import("../lib/db.ts").RecommendPoolRow;
+type QuizAnswers = import("../lib/quiz/schema.ts").QuizAnswers;
+
+let failures = 0;
+function check(condition: boolean, text: string): void {
+  console.log(`  ${condition ? "OK  " : "FAIL"}  ${text}`);
+  if (!condition) failures++;
+}
+
+let counter = 0;
+function row(partial: Partial<Row> & { interests?: string[]; styles?: string[] }): Row {
+  counter++;
+  const { interests = [], styles = [], ...rest } = partial;
+  return {
+    id: `00000000-0000-4000-8000-${String(counter).padStart(12, "0")}`,
+    name: `Produkt ${counter}`,
+    price_pln: 80,
+    merchant: `sklep${counter}.pl`,
+    category: `kat${counter}`,
+    tags: [],
+    network: "webepartners",
+    status: "active",
+    affiliate_url: "https://webep1.com/x",
+    recipients: [],
+    gift_types: [],
+    lifestyles: [],
+    rec_tags: { interests, styles, recipients: [], occasions: [] },
+    age_min: null,
+    age_max: null,
+    gender: "any",
+    tagged_at: "2026-12-01T00:00:00Z",
+    clicks_30d: 0,
+    ...rest,
+  };
+}
+
+const answers: QuizAnswers = {
+  recipient: "girlfriend",
+  budget: 100,
+  occasion: "christmas",
+  interests: ["koty", "książki", "kawa"],
+  lifestyle: "homebody",
+  giftType: "practical",
+};
+const wanted = score.wantedFromQuiz(answers);
+
+console.log("\nCzego szukamy (quiz)");
+check(wanted.gender === "f", "dziewczyna -> płeć f");
+check(wanted.styles.includes("praktyczny"), "coś praktycznego -> styl praktyczny");
+check(wanted.lifestyleInterests.includes("dom"), "domator -> zainteresowanie dom (x1)");
+check(wanted.occasions[0] === "christmas", "święta -> okazja christmas");
+
+console.log("\nTwarde filtry");
+const range = score.band(100, score.BAND_STRICT);
+check(range.min === 34 && range.max === 115, `pasmo ±15% dla 100 zł: ${range.min}-${range.max}`);
+const male = row({ gender: "m", interests: ["koty"] });
+const kids = row({ age_max: 8, interests: ["koty", "książki"] });
+const avoided = row({ interests: ["koty", "kawa"] });
+const ok = row({ interests: ["koty"], styles: ["praktyczny"] });
+const ranked = score.rankPool([male, kids, avoided, ok], { ...wanted, avoid: ["kawa"] }, "seed");
+check(!ranked.some((item) => item.row.id === male.id), "produkt męski odpada dla dziewczyny");
+check(!ranked.some((item) => item.row.id === kids.id), "zabawka dla dzieci odpada dla dorosłej osoby");
+check(!ranked.some((item) => item.row.id === avoided.id), "produkt z unikanym zainteresowaniem odpada");
+check(ranked.length === 1 && ranked[0].row.id === ok.id, "zostaje pasujący produkt");
+const teenWanted = { ...wanted, age: 15 };
+check(!score.passesPersonFilters(row({ age_min: 18 }), teenWanted), "wiek 15 a produkt 18+ -> odpada");
+check(score.passesPersonFilters(row({ age_min: 12, age_max: 99 }), teenWanted), "wiek 15 w przedziale 12-99 -> zostaje");
+
+console.log("\nPunktacja");
+const rand = () => 0;
+const interestOnly = score.scoreRow(row({ interests: ["koty"] }), wanted, rand);
+const twoInterests = score.scoreRow(row({ interests: ["koty", "książki"] }), wanted, rand);
+const withStyle = score.scoreRow(row({ interests: ["koty"], styles: ["praktyczny"] }), wanted, rand);
+const nothing = score.scoreRow(row({ interests: ["wędkarstwo"] }), wanted, rand);
+check(twoInterests.score - interestOnly.score === 3, "każde zainteresowanie +3");
+check(withStyle.score - interestOnly.score === 2, "styl +2");
+const withRecipient = score.scoreRow(row({ interests: ["koty"], rec_tags: { interests: ["koty"], recipients: ["girlfriend"] } }), wanted, rand);
+check(withRecipient.score - interestOnly.score === 2, "odbiorca +2");
+check(nothing.score < interestOnly.score, "bez dopasowań niżej");
+const mid = score.scoreRow(row({ interests: ["koty"], price_pln: 70 }), wanted, rand);
+const edge = score.scoreRow(row({ interests: ["koty"], price_pln: 112 }), wanted, rand);
+check(mid.score > edge.score, "cena blisko środka budżetu wyżej");
+const owned = score.scoreRow(row({ interests: ["kawa"], name: "Ekspres do kawy" }), { ...wanted, owned: score.ownedStems("ma już ekspres") }, rand);
+const notOwned = score.scoreRow(row({ interests: ["kawa"], name: "Młynek do kawy" }), { ...wanted, owned: score.ownedStems("ma już ekspres") }, rand);
+check(owned.score < notOwned.score, "rzecz, którą już ma, niżej");
+const untagged = row({ tagged_at: null, rec_tags: null, name: "Drapak dla kota", category: "Zoologia > Dla kota" });
+check(score.tagsOf(untagged).interests.includes("koty"), "produkt bez tagów dostaje tagi z reguł");
+
+console.log("\nJitter (seed = id wyniku)");
+const pool = Array.from({ length: 30 }, () => row({ interests: ["koty"] }));
+const a = score.pickDiverse(score.rankPool(pool, wanted, "wynik-1")).map((item) => item.row.id).join();
+const b = score.pickDiverse(score.rankPool(pool, wanted, "wynik-1")).map((item) => item.row.id).join();
+const c = score.pickDiverse(score.rankPool(pool, wanted, "wynik-2")).map((item) => item.row.id).join();
+check(a === b, "ten sam seed -> te same propozycje");
+check(a !== c, "inny seed -> inne propozycje");
+
+console.log("\nRóżnorodność");
+const sameCat = Array.from({ length: 6 }, (_, index) => row({ interests: ["koty", "książki"], category: "ksiazki", merchant: `s${index}` }));
+const sameShop = Array.from({ length: 4 }, (_, index) => row({ interests: ["koty"], category: `c${index}`, merchant: "jeden.pl" }));
+const others = Array.from({ length: 3 }, (_, index) => row({ interests: ["kawa"], category: `x${index}` }));
+const top = score.pickDiverse(score.rankPool([...sameCat, ...sameShop, ...others], wanted, "s"));
+check(top.length === 5, "5 propozycji");
+check(top.filter((item) => item.row.category === "ksiazki").length === 1, "max 1 na kategorię");
+check(top.filter((item) => item.row.merchant === "jeden.pl").length <= 2, "max 2 na sklep");
+const oneCategory = score.pickDiverse(score.rankPool(sameCat, wanted, "s"));
+check(oneCategory.length === 5, "gdy kategoria jedna, limit kategorii puszcza (nadal 5)");
+
+console.log("\nFallback < 5");
+const thin = [row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 60 }), row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 125 })];
+const filler = [row({ interests: ["wędkarstwo"], price_pln: 90, clicks_30d: 9 }), row({ interests: ["wędkarstwo"], price_pln: 50, clicks_30d: 1 })];
+const far = [row({ interests: ["wędkarstwo"], price_pln: 10 }), row({ interests: ["wędkarstwo"], price_pln: 12 })];
+const fallbackRanked = score.rankPool([...thin, ...filler, ...far], wanted, "s");
+check(fallbackRanked[0].level === 1 && fallbackRanked[1].level === 2, "najpierw ±15%, potem ±30%");
+check(fallbackRanked[2].row.clicks_30d === 9, "potem bestsellery (kliknięcia 30 dni)");
+check(score.pickDiverse(fallbackRanked).length === 5, "nigdy pusta: 5 z poszerzeniem do każdej ceny");
+const noStyle = score.rankPool([row({ interests: ["koty"], price_pln: 70 })], wanted, "s");
+check(noStyle[0].level === 3, "bez stylu: poziom 3 (odpuszczone style)");
+check(score.pickDiverse([], 5).length === 0, "pusta pula -> pusta lista bez błędu");
+
+console.log("\nUzasadnienie z szablonu");
+const reason = score.reasonFor(score.scoreRow(row({ interests: ["koty"], styles: ["praktyczny"] }), wanted, rand), wanted);
+check(reason === "Bo kocha koty i lubi praktyczne rzeczy.", `"${reason}"`);
+check(score.reasonFor(nothing, wanted).includes("dziewczyny"), "bez dopasowań: ogólne zdanie z odbiorcą");
+
+console.log("\nTagi z reguł i z AI");
+const rules = ruleTags({ name: "Śmieszny kubek z kotem", category: "Dom > Kubki", tags: ["koty"], gift_types: [] });
+check(rules.tags.interests.includes("koty") && rules.tags.styles.includes("zabawny"), "reguły: koty + zabawny");
+check(rulesAreEnough(rules.tags), "reguły wystarczą (zainteresowanie i styl)");
+check(!ruleTags({ name: "Dekoracja ścienna", category: "Dom", tags: [] }).tags.styles.includes("ekologiczny"), "'dekoracja' nie daje stylu eko");
+check(parseRecTags({ interests: ["koty", "nieznany", "KAWA"], styles: ["goth"] }).interests.join() === "koty,kawa", "nieznane tagi odrzucone");
+const products = [
+  { id: "p1", name: "A", category: null, price_pln: 10, merchant: "m", tags: [], network: "x" },
+  { id: "p2", name: "B", category: null, price_pln: 10, merchant: "m", tags: [], network: "x" },
+];
+const parsed = parseTagOutput(
+  { products: [{ n: 1, interests: ["koty", "smoki"], recipients: ["mom"], styles: ["zabawny"], occasions: [], gender: "x" }, { n: 9, interests: ["kawa"] }, "zly"] },
+  products,
+);
+check(parsed.length === 1 && parsed[0].id === "p1", "AI: numer spoza listy i zły wpis odrzucone");
+check(parsed[0].tags.interests.join() === "koty" && parsed[0].gender === "any", "AI: nieznany tag i płeć odrzucone");
+
+rmSync(tempDir, { recursive: true, force: true });
+console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
+process.exit(failures === 0 ? 0 : 1);

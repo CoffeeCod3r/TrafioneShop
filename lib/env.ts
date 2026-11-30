@@ -36,6 +36,11 @@ const baseSchema = z.object({
     .optional(),
   /** "web" (AI searches the shops) or "catalog" (AI picks from the partner catalog). */
   SOURCE_MODE: z.enum(["web", "catalog"]).default("web"),
+  /**
+   * Free result engine. algo (default): algorithm first (lib/recommend), AI only for a photo or a description the
+   * dictionary does not understand. legacy: the earlier flow (warm path, profile + web search / catalog picks).
+   */
+  FREE_ENGINE: z.enum(["algo", "legacy"]).default("algo"),
   /** Daily AI spending cap (PLN, from ai_usage). When reached, free results use the catalog; paid searches go on. */
   DAILY_AI_BUDGET_PLN: z.coerce.number().positive().max(100_000).default(30),
   /** PLN per 1 USD, for AI costs in /admin. */

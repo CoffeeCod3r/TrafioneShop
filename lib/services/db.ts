@@ -16,6 +16,7 @@ import type {
   ProductRow,
   PurchaseRow,
   QuizStartRow,
+  RecommendPoolRow,
   ResultRow,
   SubscriberRow,
   Update,
@@ -45,6 +46,14 @@ export type ProductCandidateQuery = {
   limit: number;
 };
 
+export type RecommendPoolQuery = {
+  minPrice: number;
+  maxPrice: number;
+  /** Affiliate network hosts allowed besides allowed_shops (lib/outbound.ts affiliateNetworkDomains()). */
+  networkDomains: readonly string[];
+  limit: number;
+};
+
 export type ProductsRepo = {
   upsertMany(rows: ProductUpsert[]): Promise<void>;
   listInStockExternalIds(network: string): Promise<string[]>;
@@ -52,6 +61,8 @@ export type ProductsRepo = {
   /** In-stock products matching the query, highest price first (never ordered by commission; fit is ranked in code). */
   findCandidates(query: ProductCandidateQuery): Promise<ProductRow[]>;
   getByIds(ids: readonly string[]): Promise<ProductRow[]>;
+  /** The single query of the free algorithm (recommend_pool in SQL): hard filters only, scoring runs in code. */
+  recommendPool(query: RecommendPoolQuery): Promise<RecommendPoolRow[]>;
   getById(id: string): Promise<ProductRow | null>;
   /**
    * Saves products found by the web search (network "direct", commission_rate 0). One row per product

@@ -403,6 +403,40 @@ export function createDemoRepos(): Repos {
           }
           return saved;
         }),
+      recommendPool: ({ minPrice, maxPrice, networkDomains, limit }) =>
+        read((data) => {
+          const domains = [...data.allowed_shops.filter((shop) => shop.active).map((shop) => shop.domain.toLowerCase()), ...networkDomains];
+          const clicks = new Map<string, number>();
+          const since = Date.now() - 30 * 86_400_000;
+          for (const click of data.clicks) {
+            if (click.product_id && Date.parse(click.created_at) > since) clicks.set(click.product_id, (clicks.get(click.product_id) ?? 0) + 1);
+          }
+          const linkAllowed = (url: string) => {
+            // Demo products link to a local page (/demo-produkt/...), which /go allows as same-origin.
+            if (url.startsWith("/") && !url.startsWith("//")) return true;
+            const host = /^https:\/\/([^/:?#@]+)/i.exec(url)?.[1]?.toLowerCase();
+            return Boolean(host && domains.some((domain) => host === domain || host.endsWith(`.${domain}`)));
+          };
+          return data.products
+            .filter(
+              (p) =>
+                p.in_stock &&
+                p.price_pln >= minPrice &&
+                p.price_pln <= maxPrice &&
+                (p.status === "active" || (p.status === "pending" && ["webepartners", "awin", "demo"].includes(p.network))) &&
+                !(p.recipients ?? []).includes("none") &&
+                linkAllowed(p.affiliate_url),
+            )
+            .sort((a, b) => a.price_pln - b.price_pln)
+            .slice(0, limit)
+            .map((p) => ({
+              id: p.id, name: p.name, price_pln: p.price_pln, merchant: p.merchant, category: p.category, tags: p.tags,
+              recipients: p.recipients ?? null, gift_types: p.gift_types ?? null, lifestyles: p.lifestyles ?? null,
+              network: p.network, status: p.status, affiliate_url: p.affiliate_url, rec_tags: p.rec_tags ?? null,
+              age_min: p.age_min ?? null, age_max: p.age_max ?? null, gender: p.gender ?? null, tagged_at: p.tagged_at ?? null,
+              clicks_30d: clicks.get(p.id) ?? 0,
+            }));
+        }),
       getByIds: (ids) => read((data) => data.products.filter((p) => ids.includes(p.id))),
       getById: (id) => read((data) => data.products.find((p) => p.id === id) ?? null),
     },

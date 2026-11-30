@@ -90,7 +90,9 @@ async function ResultContent({ params, searchParams }: PageProps) {
   const webSource = getSourceMode() === "web";
   const hasAffiliate = products.some((product) => product.affiliate);
   // Ready result of a warmed-up combination: pool products, mostly partner links (Ceneo, Webepartners).
-  const warmSource = result.free_source === "warm";
+  // The algorithm-first paths (lib/recommend) also show checked pool products; ai_pick = the AI chose among them.
+  const warmSource = ["warm", "algo", "algo_kw", "ai_pick", "ai_fallback", "ai_budget", "ai_limit"].includes(result.free_source ?? "");
+  const aiPicked = result.free_source === "ai_pick";
 
   return (
     <div className="flex flex-col gap-8 py-6">
@@ -124,7 +126,13 @@ async function ResultContent({ params, searchParams }: PageProps) {
 
       <section aria-labelledby="partner-picks" className="flex flex-col gap-3">
         <h2 id="partner-picks" className="text-2xl font-bold">
-          {warmSource ? "Sprawdzone produkty z polskich sklepów" : webSource ? "Wybrane przez AI z polskich sklepów" : "Z naszych sklepów partnerskich"}
+          {aiPicked
+            ? "Wybrane przez AI z polskich sklepów"
+            : warmSource
+              ? "Sprawdzone produkty z polskich sklepów"
+              : webSource
+                ? "Wybrane przez AI z polskich sklepów"
+                : "Z naszych sklepów partnerskich"}
         </h2>
         {(warmSource || !webSource || hasAffiliate) && (
           <p className="text-xs text-muted-foreground">

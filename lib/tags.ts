@@ -171,7 +171,7 @@ export const CATEGORY_TAG_RULES: TagRule[] = [
   { keywords: ["planer", "kalendarz", "notes", "notatnik", "organizer"], tags: ["planowanie", "biuro"] },
 
   { keywords: ["personaliz", "grawer", "z imieniem", "z nadrukiem"], tags: ["personalizacja"] },
-  { keywords: ["eko", "ekologi", "bambus", "wielorazow", "zero waste"], tags: ["eko"] },
+  { keywords: [" eko", "ekologi", "bambus", "wielorazow", "zero waste"], tags: ["eko"] },
   { keywords: ["smieszn", "zabawne", "humor", "gadzety imprezowe"], tags: ["humor"] },
   { keywords: ["premium", "luksus", "ekskluzyw"], tags: ["premium"] },
 ];
