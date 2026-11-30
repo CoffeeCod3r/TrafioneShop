@@ -261,6 +261,14 @@ check(p6.path === "algo" && p6.freeSource === "ai_limit", "limit 5/h -> algorytm
 const p7 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: childAi, aiGate: gateOk });
 check(p7.freeSource === "ai_fallback" && p7.notice?.startsWith("Nie analizujemy zdjęć dzieci") === true, "zdjęcie dziecka -> wynik z odpowiedzi + komunikat");
 
+console.log("\nLimit ścieżki AI (5 na IP na godzinę)");
+const { RATE_LIMITS, consumeRateLimit } = await import("../lib/rate-limit.ts");
+check(RATE_LIMITS.aiPick.limitPerDay === 5 && RATE_LIMITS.aiPick.windowMinutes === 60, "aiPick: 5 w oknie 60 minut");
+const allowed: boolean[] = [];
+for (let index = 0; index < 6; index++) allowed.push(await consumeRateLimit("aiPick", "ip-test"));
+check(allowed.slice(0, 5).every(Boolean) && allowed[5] === false, "6. wywołanie w godzinie -> limit (algorytm)");
+check(await consumeRateLimit("aiPick", "inne-ip"), "inne IP ma własny limit");
+
 rmSync(tempDir, { recursive: true, force: true });
 console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

@@ -149,10 +149,9 @@ export async function POST(request: Request) {
     //     algo / algo_kw use no AI at all; ai_pick makes one Haiku call and falls back to the algorithm on any error.
     //     FREE_ENGINE=legacy keeps the flow below (warm path, profile, web search or catalog picks).
     if (env.FREE_ENGINE === "algo") {
-      const outcome = await runStep("algo", () => runFreeAlgo({ answers, photo: photo ?? null, source }));
-      if (outcome) {
-        return respond({ resultId: outcome.resultId, refCode: outcome.refCode, profile: outcome.profile, source: "algo", notice: outcome.notice });
-      }
+      const ipHash = hashIp(ip, env.IP_HASH_SALT);
+      const outcome = await runStep("algo", () => runFreeAlgo({ answers, photo: photo ?? null, source, ipHash }));
+      return respond({ resultId: outcome.resultId, refCode: outcome.refCode, profile: outcome.profile, source: "algo", notice: outcome.notice });
     }
 
     // 4b. Warm path: a quiz without photo, description and "what they already have" whose recipient, budget and one
