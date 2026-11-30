@@ -41,6 +41,11 @@ const baseSchema = z.object({
    * dictionary does not understand. legacy: the earlier flow (warm path, profile + web search / catalog picks).
    */
   FREE_ENGINE: z.enum(["algo", "legacy"]).default("algo"),
+  /**
+   * Free path and the description: smart (default) = AI only when the dictionary does not understand a word of it;
+   * always = every description goes to the AI path (ai_pick).
+   */
+  DESCRIPTION_AI_MODE: z.enum(["smart", "always"]).default("smart"),
   /** Daily AI spending cap (PLN, from ai_usage). When reached, free results use the catalog; paid searches go on. */
   DAILY_AI_BUDGET_PLN: z.coerce.number().positive().max(100_000).default(30),
   /** PLN per 1 USD, for AI costs in /admin. */

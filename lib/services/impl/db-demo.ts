@@ -37,6 +37,7 @@ type DemoData = {
   allowed_shops: AllowedShopRow[];
   ai_usage: AiUsageRow[];
   rate_limits: RateLimitRow[];
+  unknown_keywords?: { word: string; count: number; first_seen: string; last_seen: string }[];
   quiz_starts: QuizStartRow[];
   guide_products: GuideProductRow[];
   catalog_check_runs: CatalogCheckRunRow[];
@@ -647,6 +648,18 @@ export function createDemoRepos(): Repos {
           data.quiz_starts.push({ id: randomUUID(), created_at: now(), source: null, ...row });
         }),
       listSince: (since) => read((data) => data.quiz_starts.filter((start) => start.created_at >= since)),
+    },
+
+    unknownKeywords: {
+      record: (words) =>
+        write((data) => {
+          data.unknown_keywords ??= [];
+          for (const word of words.slice(0, 5)) {
+            const existing = data.unknown_keywords.find((item) => item.word === word);
+            if (existing) Object.assign(existing, { count: existing.count + 1, last_seen: now() });
+            else data.unknown_keywords.push({ word, count: 1, first_seen: now(), last_seen: now() });
+          }
+        }),
     },
 
     rateLimits: {

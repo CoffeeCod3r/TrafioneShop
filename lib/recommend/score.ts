@@ -18,6 +18,7 @@ import { affiliateNetworkDomains } from "../outbound.ts";
 import type { QuizAnswers } from "../quiz/schema.ts";
 import { getRepos } from "../services/db.ts";
 import { normalizeForMatching } from "../tags.ts";
+import type { ParsedDescription } from "./keywords.ts";
 import { ruleTags } from "./rules.ts";
 import {
   interestPhrase,
@@ -106,6 +107,24 @@ export function wantedFromQuiz(answers: QuizAnswers): Wanted {
     lifestyle: answers.lifestyle,
     giftType: answers.giftType,
     owned: ownedStems(answers.ownedItems),
+  };
+}
+
+/** Adds what the description says (lib/recommend/keywords.ts): its interests count x3 like the quiz's. */
+export function applyDescription(wanted: Wanted, parsed: ParsedDescription): Wanted {
+  const avoid = [...new Set([...wanted.avoid, ...parsed.avoid])];
+  const interests = [...new Set([...wanted.interests, ...parsed.interests])].filter((tag) => !avoid.includes(tag));
+  return {
+    ...wanted,
+    interests,
+    lifestyleInterests: wanted.lifestyleInterests.filter((tag) => !interests.includes(tag) && !avoid.includes(tag)),
+    recipients: [...new Set([...wanted.recipients, ...parsed.recipients])],
+    styles: [...new Set([...wanted.styles, ...parsed.styles])],
+    occasions: [...new Set([...wanted.occasions, ...parsed.occasions])],
+    avoid,
+    // The quiz's recipient decides the gender when it implies one; the description only fills it in.
+    gender: wanted.gender !== "any" ? wanted.gender : parsed.gender,
+    age: parsed.age ?? wanted.age,
   };
 }
 

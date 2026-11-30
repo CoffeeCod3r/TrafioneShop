@@ -253,6 +253,11 @@ export type CatalogRepo = {
   listWarmResults(): Promise<WarmResultRow[]>;
 };
 
+/** Description words the dictionary did not recognize (lib/recommend/keywords.ts), counted. */
+export type UnknownKeywordsRepo = {
+  record(words: readonly string[]): Promise<void>;
+};
+
 export type Repos = {
   catalog: CatalogRepo;
   guides: GuidesRepo;
@@ -265,6 +270,7 @@ export type Repos = {
   aiUsage: AiUsageRepo;
   rateLimits: RateLimitsRepo;
   quizStarts: QuizStartsRepo;
+  unknownKeywords: UnknownKeywordsRepo;
 };
 
 let repos: Repos | undefined;

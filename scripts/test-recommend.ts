@@ -157,6 +157,40 @@ const parsed = parseTagOutput(
 check(parsed.length === 1 && parsed[0].id === "p1", "AI: numer spoza listy i zły wpis odrzucone");
 check(parsed[0].tags.interests.join() === "koty" && parsed[0].gender === "any", "AI: nieznany tag i płeć odrzucone");
 
+console.log("\nOpis -> słownik (keywords.ts)");
+const { parseDescription, DICTIONARY_SIZE } = await import("../lib/recommend/keywords.ts");
+check(DICTIONARY_SIZE >= 300, `co najmniej 300 form w słowniku (${DICTIONARY_SIZE})`);
+const forms = ["kot", "koty", "kotów", "kotki", "kotem", "kociara"].map((word) => parseDescription(word).interests.includes("koty"));
+check(forms.every(Boolean), "odmiany: kot/koty/kotów/kotki/kotem/kociara -> koty");
+const alt = parseDescription("Alternatywka, kocha koty");
+check(alt.styles.includes("alternatywny") && alt.interests.includes("koty") && alt.fullyRecognized, "alternatywka + koty, w pełni rozpoznany");
+check(["alt", "emo", "goth"].every((word) => parseDescription(word).styles.includes("alternatywny")), "alt/emo/goth -> styl alternatywny");
+check(parseDescription("kawosz").interests.includes("kawa") && parseDescription("pije dużo kawy").interests.includes("kawa"), "kawosz / kawy -> kawa");
+const nothingLiked = parseDescription("nic nie lubi");
+check(nothingLiked.fullyRecognized && nothingLiked.interests.length === 0, "\"nic nie lubi\": same stop-słowa, rozpoznany, bez tagów");
+const brother = parseDescription("brat 15, gry");
+check(brother.age === 15 && brother.gender === "m" && brother.recipients.includes("teen") && brother.interests.includes("gry"), "brat 15, gry -> wiek 15, m, nastolatek, gry");
+const negated = parseDescription("nie lubi kawy, uwielbia herbatę");
+check(negated.avoid.includes("kawa") && !negated.interests.includes("kawa") && negated.interests.includes("herbata"), "przeczenie: kawa do unikania, herbata zostaje");
+const strange = parseDescription("pasjonat paralotniarstwa");
+check(!strange.fullyRecognized && strange.unknown.join() === "paralotniarstwa", "nierozpoznane słowo -> ai_pick i zapis słowa");
+const named = parseDescription("Zosia lubi koty");
+check(!named.fullyRecognized && named.unknown.length === 0, "imię (wielka litera) nie jest zapisywane jako nieznane słowo");
+check(parseDescription("dziwnesłowo1 xyz 42").unknown.every((word) => /^[a-z-]+$/.test(word)), "nieznane słowa: tylko litery");
+const many = parseDescription("aaa bbb ccc ddd eee fff ggg hhh");
+check(many.unknown.length === 5, "max 5 nieznanych słów na opis");
+{
+  const { choosePath } = await import("../lib/recommend/path.ts");
+  check(choosePath({ photo: false, parsed: null, mode: "smart" }) === "algo", "ścieżka: sam quiz -> algo");
+  check(choosePath({ photo: false, parsed: alt, mode: "smart" }) === "algo_kw", "ścieżka: rozpoznany opis -> algo_kw");
+  check(choosePath({ photo: false, parsed: strange, mode: "smart" }) === "ai_pick", "ścieżka: nierozpoznany opis -> ai_pick");
+  check(choosePath({ photo: false, parsed: alt, mode: "always" }) === "ai_pick", "DESCRIPTION_AI_MODE=always -> ai_pick");
+  check(choosePath({ photo: true, parsed: null, mode: "smart" }) === "ai_pick", "ścieżka: zdjęcie -> ai_pick");
+}
+const merged = score.applyDescription(score.wantedFromQuiz({ ...answers, recipient: "friend" }), brother);
+check(merged.gender === "m" && merged.age === 15 && merged.interests.includes("gry"), "opis uzupełnia płeć, wiek i zainteresowania (x3)");
+check(score.applyDescription(wanted, parseDescription("brat")).gender === "f", "płeć z quizu (dziewczyna) ma pierwszeństwo przed opisem");
+
 rmSync(tempDir, { recursive: true, force: true });
 console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

@@ -549,6 +549,14 @@ export function createRealRepos(): Repos {
       },
     },
 
+    unknownKeywords: {
+      async record(words) {
+        if (words.length === 0) return;
+        const { error } = await db().rpc("record_unknown_keywords", { p_words: [...words] });
+        if (error) fail("Recording unknown keywords", error);
+      },
+    },
+
     rateLimits: {
       async consume(key, windowStart, limit) {
         const { data, error } = await db().rpc("consume_rate_limit", {

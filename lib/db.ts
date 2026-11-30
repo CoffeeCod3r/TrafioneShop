@@ -346,6 +346,7 @@ export type Database = {
       };
       consume_pack_search: { Args: { p_id: string }; Returns: boolean };
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
+      record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
       recommend_pool: {
         Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number };
         Returns: RecommendPoolRow[];
