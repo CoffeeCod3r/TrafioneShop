@@ -250,6 +250,20 @@ export function createDemoRepos(): Repos {
           const product = data.products.find((item) => item.id === productId);
           if (product) Object.assign(product, patch, { updated_at: now() });
         }),
+      listForRecTagging: (limit) =>
+        read((data) =>
+          data.products
+            .filter((p) => p.network !== "demo" && p.in_stock && !p.tagged_at)
+            .slice(0, limit)
+            .map(({ id, name, category, price_pln, merchant, tags, recipients, gift_types, lifestyles, network }) => ({
+              id, name, category, price_pln, merchant, tags, recipients, gift_types, lifestyles, network,
+            })),
+        ),
+      saveRecTags: (productId, patch) =>
+        write((data) => {
+          const product = data.products.find((item) => item.id === productId);
+          if (product) Object.assign(product, patch, { updated_at: now() });
+        }),
       saveWarmResults: (rows) =>
         write((data) => {
           data.warm_results ??= [];
@@ -584,6 +598,7 @@ export function createDemoRepos(): Repos {
               output_tokens: 0,
               web_searches: 0,
               web_fetches: 0,
+              cost_usd: null,
               ...row,
             });
           }

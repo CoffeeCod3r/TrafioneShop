@@ -1,6 +1,6 @@
 import type { CatalogCheckRunRow, ProductRow, WarmResultRow } from "../../db.ts";
 import { FRESH_DAYS_BY_NETWORK } from "../../catalog-build/coverage.ts";
-import type { CheckableProduct, PoolCoverageRow, Repos } from "../db.ts";
+import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos } from "../db.ts";
 import { getSupabase } from "./supabase.ts";
 
 const UPSERT_CHUNK = 500;
@@ -148,6 +148,28 @@ export function createRealRepos(): Repos {
       async updateTags(productId, patch) {
         const { error } = await db().from("products").update(patch).eq("id", productId);
         if (error) fail("Saving product tags", error);
+      },
+      async listForRecTagging(limit) {
+        const rows: RecTagSource[] = [];
+        // PostgREST returns at most 1000 rows per request: page through.
+        for (let from = 0; rows.length < limit; from += 1000) {
+          const { data, error } = await db()
+            .from("products")
+            .select("id, name, category, price_pln, merchant, tags, recipients, gift_types, lifestyles, network")
+            .is("tagged_at", null)
+            .eq("in_stock", true)
+            .neq("network", "demo")
+            .order("id")
+            .range(from, Math.min(from + 999, limit - 1));
+          if (error) fail("Loading products for rec tagging", error);
+          rows.push(...(data as RecTagSource[]));
+          if (data.length < 1000) break;
+        }
+        return rows;
+      },
+      async saveRecTags(productId, patch) {
+        const { error } = await db().from("products").update(patch).eq("id", productId);
+        if (error) fail("Saving recommendation tags", error);
       },
       async saveWarmResults(rows) {
         if (rows.length === 0) return;

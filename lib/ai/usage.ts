@@ -15,6 +15,7 @@ export async function recordAiUsage(entries: UsageEntry[], resultId: string | nu
         output_tokens: entry.outputTokens,
         web_searches: entry.webSearches ?? 0,
         web_fetches: entry.webFetches ?? 0,
+        cost_usd: entry.costUsd ?? null,
       })),
     );
   } catch (error) {

@@ -440,7 +440,7 @@ export async function tagProducts(
 
 export function costUsd(entries: UsageEntry[]): number {
   return entries.reduce(
-    (sum, entry) => sum + usageCostUsd({ input_tokens: entry.inputTokens, output_tokens: entry.outputTokens, web_searches: entry.webSearches ?? 0 }),
+    (sum, entry) => sum + usageCostUsd({ input_tokens: entry.inputTokens, output_tokens: entry.outputTokens, web_searches: entry.webSearches ?? 0, cost_usd: entry.costUsd }),
     0,
   );
 }

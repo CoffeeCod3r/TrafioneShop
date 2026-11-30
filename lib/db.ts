@@ -81,6 +81,15 @@ export type ProductRow = {
   recipients?: string[];
   gift_types?: string[];
   lifestyles?: string[];
+  /**
+   * Recommendation tags of the free algorithm path (supabase/migrations/20261202000000_product_rec_tags.sql):
+   * { recipients, interests, styles, occasions } with values from lib/recommend/taxonomy.ts. tagged_at null = not tagged.
+   */
+  rec_tags?: Json;
+  age_min?: number | null;
+  age_max?: number | null;
+  gender?: "any" | "f" | "m";
+  tagged_at?: string | null;
 };
 
 /** Ready result of a warmed-up quiz combination (supabase/migrations/20261130020000_warm_results.sql). */
@@ -239,6 +248,8 @@ export type AiUsageRow = {
   output_tokens: number;
   web_searches: number;
   web_fetches: number;
+  /** Exact cost summed per request (null on rows written before it existed). */
+  cost_usd: number | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -300,7 +311,7 @@ export type Database = {
       rate_limits: TableDef<RateLimitRow, "count">;
       ai_usage: TableDef<
         AiUsageRow,
-        "id" | "created_at" | "input_tokens" | "output_tokens" | "web_searches" | "web_fetches"
+        "id" | "created_at" | "input_tokens" | "output_tokens" | "web_searches" | "web_fetches" | "cost_usd"
       >;
     };
     Views: Record<never, never>;

@@ -12,6 +12,7 @@ import type {
   ClickRow,
   GuideProductRow,
   Insert,
+  Json,
   ProductRow,
   PurchaseRow,
   QuizStartRow,
@@ -188,6 +189,20 @@ export type BuiltProductInput = {
   checked_at: string;
 };
 
+/** A product as catalog:tag sees it (rec tags not set yet). */
+export type RecTagSource = Pick<
+  ProductRow,
+  "id" | "name" | "category" | "price_pln" | "merchant" | "tags" | "recipients" | "gift_types" | "lifestyles" | "network"
+>;
+
+export type RecTagPatch = {
+  rec_tags: Json;
+  age_min: number | null;
+  age_max: number | null;
+  gender: "any" | "f" | "m";
+  tagged_at: string;
+};
+
 export type ProductTagPatch = { tags: string[]; recipients: string[]; gift_types: string[]; lifestyles: string[] };
 
 export type { PoolCoverageRow } from "../catalog-build/coverage.ts";
@@ -214,6 +229,9 @@ export type CatalogRepo = {
   /** Products in the pool without tags or gift types, for catalog:tag. */
   listUntagged(limit: number): Promise<Pick<ProductRow, "id" | "name" | "category" | "price_pln" | "merchant">[]>;
   updateTags(productId: string, patch: ProductTagPatch): Promise<void>;
+  /** In-stock products without recommendation tags (tagged_at null), for catalog:tag. */
+  listForRecTagging(limit: number): Promise<RecTagSource[]>;
+  saveRecTags(productId: string, patch: RecTagPatch): Promise<void>;
   /** Ready results of the warmed-up combinations: replaces the rows of the given combinations. */
   saveWarmResults(rows: WarmResultRow[]): Promise<void>;
   /**

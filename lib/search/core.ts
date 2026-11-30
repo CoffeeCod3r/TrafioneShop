@@ -69,6 +69,8 @@ export type UsageEntry = {
   outputTokens: number;
   webSearches?: number;
   webFetches?: number;
+  /** Exact cost summed per request (lib/ai/cost.ts messageCostUsd); stored as ai_usage.cost_usd. */
+  costUsd?: number;
 };
 
 export type WebSearchInput = {
