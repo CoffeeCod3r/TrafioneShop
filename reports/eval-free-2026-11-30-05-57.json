@@ -1,0 +1,555 @@
+{
+  "summary": {
+    "date": "2026-11-30T05:57:34.328Z",
+    "model": "claude-haiku-5-5",
+    "noAi": false,
+    "personas": 10,
+    "aiShare": 0.3,
+    "plannedAiShare": 0.3,
+    "avgCostPln": 0.00030352,
+    "avgCostAiPln": 0.0010117333333333333,
+    "avgMs": 382,
+    "avgMsAlgo": 272,
+    "avgMsAi": 639,
+    "maxAlgoMs": 662,
+    "aiErrors": 3
+  },
+  "rows": [
+    {
+      "persona": "Mama 50 lat, lubi ogród",
+      "path": "algo_kw",
+      "plannedPath": "algo_kw",
+      "freeSource": "algo_kw",
+      "ms": 665,
+      "algoMs": 662,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Ręcznie zrobiony dzbanek ceramiczny",
+          "price": 144,
+          "merchant": "Pakamera",
+          "category": "dom",
+          "reason": "Bo lubi gotować i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus - Młynek do kawy",
+          "price": 87.99,
+          "merchant": "Coffeedesk",
+          "category": "kuchnia",
+          "reason": "Bo lubi gotować i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Kalendarz A5 /kwiatowe kółka/",
+          "price": 93,
+          "merchant": "Pakamera",
+          "category": "technologia",
+          "reason": "Bo lubi rośliny i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Dixit Odyseja (Odyssey)",
+          "price": 94.99,
+          "merchant": "Ceneo",
+          "category": "gry",
+          "reason": "Często wybierany prezent, mieści się w Twoim budżecie."
+        },
+        {
+          "name": "Gotowy zestaw prezentowy na urodziny \"Birthdaybox SŁODKA NIESPODZIANKA\" - Kawa, herbata, ś",
+          "price": 195,
+          "merchant": "Cup&You",
+          "category": "kawa-herbata",
+          "reason": "Często wybierany prezent, mieści się w Twoim budżecie."
+        }
+      ]
+    },
+    {
+      "persona": "Dziewczyna 19, alternatywka, kocha koty",
+      "path": "algo_kw",
+      "plannedPath": "algo_kw",
+      "freeSource": "algo_kw",
+      "ms": 213,
+      "algoMs": 213,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Drapak dla kota „Domek Netti”",
+          "price": 69,
+          "merchant": "Animax",
+          "category": "inne",
+          "reason": "Bo kocha koty."
+        },
+        {
+          "name": "Kalendarz 2027 KOTY Z KOTAMI",
+          "price": 68,
+          "merchant": "Pakamera",
+          "category": "technologia",
+          "reason": "Bo kocha koty."
+        },
+        {
+          "name": "Tajemnice świata kotów (Weronika Penar)",
+          "price": 31.07,
+          "merchant": "TaniaKsiążka",
+          "category": "ksiazki",
+          "reason": "Bo kocha zwierzęta."
+        },
+        {
+          "name": "Swam Stojak płyty winylowe winyl organizer now playing muzyka drewnian",
+          "price": 99,
+          "merchant": "Ceneo",
+          "category": "muzyka-film",
+          "reason": "Bo kocha muzykę."
+        },
+        {
+          "name": "Czapka z daszkiem Racing Spirit OMP biała",
+          "price": 79,
+          "merchant": "gadzetyrajdowe.pl",
+          "category": "hobby",
+          "reason": "Bo lubi modę."
+        }
+      ]
+    },
+    {
+      "persona": "Tata, nic nie lubi",
+      "path": "algo_kw",
+      "plannedPath": "algo_kw",
+      "freeSource": "algo_kw",
+      "ms": 156,
+      "algoMs": 156,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Czarka/Kubek ceramiczny SERDUSZKA",
+          "price": 85,
+          "merchant": "Pakamera",
+          "category": "dom",
+          "reason": "Bo lubi dobrą kawę, lubi spędzać czas w domu i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus - Młynek do kawy",
+          "price": 87.99,
+          "merchant": "Coffeedesk",
+          "category": "kuchnia",
+          "reason": "Bo lubi dobrą kawę, lubi spędzać czas w domu i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Drapak dla kota Fun Park z kocimiętką",
+          "price": 69,
+          "merchant": "Animax",
+          "category": "inne",
+          "reason": "Bo lubi spędzać czas w domu i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Kubek ceramiczny Martini Racing Sparco",
+          "price": 111,
+          "merchant": "gadzetyrajdowe.pl",
+          "category": "hobby",
+          "reason": "Bo lubi dobrą kawę i potrzebuje odpoczynku."
+        },
+        {
+          "name": "Contigo Kubek Termiczny West Loop 470 Ml Czarny Mat",
+          "price": 69.99,
+          "merchant": "Ceneo",
+          "category": "kawa-herbata",
+          "reason": "Bo lubi dobrą kawę i lubi praktyczne rzeczy."
+        }
+      ]
+    },
+    {
+      "persona": "Brat 15, gry",
+      "path": "algo_kw",
+      "plannedPath": "algo_kw",
+      "freeSource": "algo_kw",
+      "ms": 191,
+      "algoMs": 191,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Lokalizator GPS dla PSA KOTA OBROŻA MK12P",
+          "price": 119.19,
+          "merchant": "Ceneo",
+          "category": "inne",
+          "reason": "Bo lubi technologię."
+        },
+        {
+          "name": "Xiaomi Smart Band 11 Active Grey",
+          "price": 122.11,
+          "merchant": "Ceneo",
+          "category": "technologia",
+          "reason": "Bo lubi technologię."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus - Młynek do kawy",
+          "price": 87.99,
+          "merchant": "Coffeedesk",
+          "category": "kuchnia",
+          "reason": "Bo lubi technologię."
+        },
+        {
+          "name": "Gotowy zestaw prezentowy na urodziny \"Birthdaybox SŁODKA NIESPODZIANKA\" - Kawa, herbata, ś",
+          "price": 195,
+          "merchant": "Cup&You",
+          "category": "kawa-herbata",
+          "reason": "Często wybierany prezent, mieści się w Twoim budżecie."
+        },
+        {
+          "name": "Koszulka t-shirt Pilota Sparco granatowa",
+          "price": 156,
+          "merchant": "gadzetyrajdowe.pl",
+          "category": "hobby",
+          "reason": "Sprawdzony pomysł na prezent dla przyjaciela lub przyjaciółki w Twoim budżecie."
+        }
+      ]
+    },
+    {
+      "persona": "Opis z dziwnym słowem (paralotniarstwo)",
+      "path": "ai_pick",
+      "plannedPath": "ai_pick",
+      "freeSource": "ai_fallback",
+      "ms": 700,
+      "algoMs": 243,
+      "inputTokens": 1371,
+      "outputTokens": 220,
+      "cacheReadTokens": 0,
+      "costPln": 0.0009884,
+      "candidates": 25,
+      "estimated": true,
+      "aiError": true,
+      "unknownWords": [
+        "paralotniarstwa",
+        "speleologii"
+      ],
+      "picks": [
+        {
+          "name": "Zestaw prezentowy dla miłośnika podróży box świąteczny czarny",
+          "price": 125,
+          "merchant": "Pakamera",
+          "category": "inne",
+          "reason": "Bo lubi podróże."
+        },
+        {
+          "name": "Bodhi Yoga Poduszka Medytacji Maharaja 38X20 Granatowy",
+          "price": 168.99,
+          "merchant": "Ceneo",
+          "category": "sport",
+          "reason": "Bo lubi sport."
+        },
+        {
+          "name": "Kubek podróżny GR Toyota Gazoo Racing",
+          "price": 109,
+          "merchant": "gadzetyrajdowe.pl",
+          "category": "hobby",
+          "reason": "Bo lubi podróże."
+        },
+        {
+          "name": "Songmics Ramka Kolaż Na 4 Zdjęcia 10 X 15 Cm Czarna",
+          "price": 213.44,
+          "merchant": "Ceneo",
+          "category": "technologia",
+          "reason": "Bo fotografuje."
+        },
+        {
+          "name": "Gotowy zestaw prezentowy na urodziny \"Birthdaybox SŁODKA NIESPODZIANKA\" - Kawa, herbata, ś",
+          "price": 195,
+          "merchant": "Cup&You",
+          "category": "kawa-herbata",
+          "reason": "Często wybierany prezent, mieści się w Twoim budżecie."
+        }
+      ]
+    },
+    {
+      "persona": "Ze zdjęciem testowym (pokój: kot, książki, plakat)",
+      "path": "ai_pick",
+      "plannedPath": "ai_pick",
+      "freeSource": "ai_fallback",
+      "ms": 768,
+      "algoMs": 210,
+      "inputTokens": 1611,
+      "outputTokens": 220,
+      "cacheReadTokens": 0,
+      "costPln": 0.0010844000000000001,
+      "candidates": 25,
+      "estimated": true,
+      "aiError": true,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Drapak dla kota Fun Park z kocimiętką",
+          "price": 69,
+          "merchant": "Animax",
+          "category": "inne",
+          "reason": "Bo kocha koty."
+        },
+        {
+          "name": "Be-Happy Gifts Zestaw prezentowy dla Miłośnika Książek",
+          "price": 39.78,
+          "merchant": "TaniaKsiazka.pl",
+          "category": "ksiazki",
+          "reason": "Bo lubi czytać."
+        },
+        {
+          "name": "Zestaw prezentowy Zestaw Czarownicy – zestaw ze świecą sojową i kubkiem na prezent – na pr",
+          "price": 76,
+          "merchant": "Cup&You",
+          "category": "kawa-herbata",
+          "reason": "Bo lubi nastrojowe świece."
+        },
+        {
+          "name": "Zestaw Błyszczące bombki świąteczne",
+          "price": 60,
+          "merchant": "Pakamera",
+          "category": "dom",
+          "reason": "Bo lubi nastrojowe świece."
+        },
+        {
+          "name": "Kalendarz 2027 KOTY Z KOTAMI",
+          "price": 68,
+          "merchant": "Pakamera",
+          "category": "technologia",
+          "reason": "Bo kocha koty."
+        }
+      ]
+    },
+    {
+      "persona": "Szef, sam quiz",
+      "path": "algo",
+      "plannedPath": "algo",
+      "freeSource": "algo",
+      "ms": 284,
+      "algoMs": 284,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "MaMy Kalendarz 2026/2027 rodzinny tygodniowy z higieną cyfrową",
+          "price": 120,
+          "merchant": "Pakamera",
+          "category": "technologia",
+          "reason": "Bo lubi mieć wszystko zaplanowane, dużo pracuje i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus Ręczny Młynek Do Kawy + Kawa Ziarnista Dodic",
+          "price": 132.64,
+          "merchant": "Ceneo",
+          "category": "kawa-herbata",
+          "reason": "Bo lubi dobrą kawę i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus - Młynek do kawy",
+          "price": 87.99,
+          "merchant": "Coffeedesk",
+          "category": "kuchnia",
+          "reason": "Bo lubi dobrą kawę i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Lampa biurkowa KARBON zielona oliwka",
+          "price": 199,
+          "merchant": "Iluminar",
+          "category": "dom",
+          "reason": "Bo dużo pracuje i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Zestaw Biurowy Do Gry W Minigolfa Kij Do Celu Mata Golfowa Minigolf 25",
+          "price": 127.99,
+          "merchant": "Ceneo",
+          "category": "inne",
+          "reason": "Bo dużo pracuje i lubi praktyczne rzeczy."
+        }
+      ]
+    },
+    {
+      "persona": "Dziadek, sam quiz",
+      "path": "algo",
+      "plannedPath": "algo",
+      "freeSource": "algo",
+      "ms": 167,
+      "algoMs": 167,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Gotowy zestaw prezentowy „Życzenia dla Babci” herbata sypana PREMIUM mix 5 smaków w saszet",
+          "price": 84,
+          "merchant": "Cup&You",
+          "category": "kawa-herbata",
+          "reason": "Bo lubi herbatę."
+        },
+        {
+          "name": "Filiżanka White & black /100ml/ z serii GOOD VIBES CLLTV",
+          "price": 79,
+          "merchant": "Pakamera",
+          "category": "dom",
+          "reason": "Bo lubi herbatę."
+        },
+        {
+          "name": "Be-Happy Gifts Zestaw prezentowy dla Miłośnika Książek",
+          "price": 39.78,
+          "merchant": "TaniaKsiazka.pl",
+          "category": "ksiazki",
+          "reason": "Bo lubi czytać."
+        },
+        {
+          "name": "Zakładka do książki hipopotam",
+          "price": 68,
+          "merchant": "Pakamera",
+          "category": "inne",
+          "reason": "Bo lubi czytać."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus - Młynek do kawy",
+          "price": 87.99,
+          "merchant": "Coffeedesk",
+          "category": "kuchnia",
+          "reason": "Często wybierany prezent, mieści się w Twoim budżecie."
+        }
+      ]
+    },
+    {
+      "persona": "Chłopak, biega maratony (opis rozpoznany)",
+      "path": "algo_kw",
+      "plannedPath": "algo_kw",
+      "freeSource": "algo_kw",
+      "ms": 229,
+      "algoMs": 228,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "costPln": 0,
+      "candidates": 0,
+      "estimated": false,
+      "aiError": false,
+      "unknownWords": [],
+      "picks": [
+        {
+          "name": "Compressport Bluza Biegowa Męska Seamless Zip Sweatshirt Black Melange",
+          "price": 217.5,
+          "merchant": "Ceneo",
+          "category": "sport",
+          "reason": "Bo biega i lubi sport."
+        },
+        {
+          "name": "Sandberg Survivor Lantern Powerbank 10000 Mah",
+          "price": 379.98,
+          "merchant": "Ceneo",
+          "category": "technologia",
+          "reason": "Bo lubi technologię i lubi praktyczne rzeczy."
+        },
+        {
+          "name": "Model sterowany RC 1:24 i20 Coupe Hyundai Motorsport",
+          "price": 199,
+          "merchant": "gadzetyrajdowe.pl",
+          "category": "hobby",
+          "reason": "Bo lubi sport."
+        },
+        {
+          "name": "Rakieta 3D z Twoją dedykacją ♥ średni, ozdobny kryształ 3D • GRAWER 3D",
+          "price": 144,
+          "merchant": "Kryształy3D",
+          "category": "inne",
+          "reason": "Bo lubi sport."
+        },
+        {
+          "name": "Gotowy zestaw prezentowy na urodziny \"Birthdaybox SŁODKA NIESPODZIANKA\" - Kawa, herbata, ś",
+          "price": 195,
+          "merchant": "Cup&You",
+          "category": "kawa-herbata",
+          "reason": "Często wybierany prezent, mieści się w Twoim budżecie."
+        }
+      ]
+    },
+    {
+      "persona": "Mama, opis z nieznanymi słowami",
+      "path": "ai_pick",
+      "plannedPath": "ai_pick",
+      "freeSource": "ai_fallback",
+      "ms": 450,
+      "algoMs": 132,
+      "inputTokens": 1306,
+      "outputTokens": 220,
+      "cacheReadTokens": 0,
+      "costPln": 0.0009624,
+      "candidates": 25,
+      "estimated": true,
+      "aiError": true,
+      "unknownWords": [
+        "kostiumowe",
+        "przetwory"
+      ],
+      "picks": [
+        {
+          "name": "Be-Happy Gifts Zestaw prezentowy dla Miłośnika Książek",
+          "price": 39.78,
+          "merchant": "TaniaKsiazka.pl",
+          "category": "ksiazki",
+          "reason": "Bo lubi czytać i potrzebuje odpoczynku."
+        },
+        {
+          "name": "Podkładki pod kubek- Świąteczny Gołąb- Poczta Mikołajkowa- Ilustracja",
+          "price": 45,
+          "merchant": "Pakamera",
+          "category": "dom",
+          "reason": "Bo lubi gotować."
+        },
+        {
+          "name": "Hario Mini Mill Slim Plus - Młynek do kawy",
+          "price": 87.99,
+          "merchant": "Coffeedesk",
+          "category": "kuchnia",
+          "reason": "Bo lubi gotować."
+        },
+        {
+          "name": "Słodkie Kolczyki Spalone Tosty",
+          "price": 55,
+          "merchant": "Pakamera",
+          "category": "inne",
+          "reason": "Bo potrzebuje odpoczynku."
+        },
+        {
+          "name": "Breloczek Glove Sparco czerwony",
+          "price": 59,
+          "merchant": "gadzetyrajdowe.pl",
+          "category": "hobby",
+          "reason": "Bo potrzebuje odpoczynku."
+        }
+      ]
+    }
+  ]
+}

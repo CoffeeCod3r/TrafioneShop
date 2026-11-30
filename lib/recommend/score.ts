@@ -300,7 +300,11 @@ function joinPhrases(phrases: string[]): string {
 
 export function reasonFor(item: Scored, wanted: Wanted): string {
   const phrases = [
-    ...item.matched.interests.slice(0, 2).map(interestPhrase),
+    // "zwierzęta" says less than "koty" or "psy": only one of them in the sentence.
+    ...item.matched.interests
+      .filter((tag) => !(tag === "zwierzęta" && item.matched.interests.some((other) => other === "koty" || other === "psy")))
+      .slice(0, 2)
+      .map(interestPhrase),
     ...item.matched.styles.slice(0, 1).map((style) => STYLE_PHRASES[style]),
   ];
   if (phrases.length > 0) return `Bo ${joinPhrases(phrases)}.`;

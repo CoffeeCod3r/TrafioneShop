@@ -47,20 +47,24 @@ as $$
     from public.clicks k
     where k.product_id is not null and k.created_at > now() - interval '30 days'
     group by k.product_id
+  ),
+  -- The host is extracted once per product (not once per product x shop pair).
+  pool as materialized (
+    select p.*, lower(substring(p.affiliate_url from '^https://([^/:?#@]+)')) as host
+    from public.products p
+    where p.in_stock
+      and p.network <> 'demo'
+      and p.price_pln between p_min_price and p_max_price
+      and (p.status = 'active' or (p.status = 'pending' and p.network in ('webepartners', 'awin')))
+      and not ('none' = any(coalesce(p.recipients, '{}'::text[])))
   )
   select p.id, p.name, p.price_pln, p.merchant, p.category, p.tags, p.recipients, p.gift_types, p.lifestyles,
          p.network, p.status, p.affiliate_url, p.rec_tags, p.age_min, p.age_max, p.gender, p.tagged_at,
          coalesce(c.n, 0) as clicks_30d
-  from public.products p
+  from pool p
   left join popular c on c.product_id = p.id
-  cross join lateral (select lower(substring(p.affiliate_url from '^https://([^/:?#@]+)')) as host) u
-  where p.in_stock
-    and p.network <> 'demo'
-    and p.price_pln between p_min_price and p_max_price
-    and (p.status = 'active' or (p.status = 'pending' and p.network in ('webepartners', 'awin')))
-    and not ('none' = any(coalesce(p.recipients, '{}'::text[])))
-    and u.host is not null
-    and exists (select 1 from shops s where u.host = s.domain or u.host like '%.' || s.domain)
+  where p.host is not null
+    and exists (select 1 from shops s where p.host = s.domain or p.host like '%.' || s.domain)
   order by p.price_pln
   limit greatest(1, least(p_limit, 3000));
 $$;

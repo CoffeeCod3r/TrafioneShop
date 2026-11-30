@@ -15,6 +15,7 @@
     "test:warmup": "node --experimental-strip-types --no-warnings scripts/test-warmup.ts",
     "test:cards": "node --experimental-strip-types --no-warnings scripts/test-cards.ts",
     "test:recommend": "node --experimental-strip-types --no-warnings scripts/test-recommend.ts",
+    "eval:free": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/eval-free.ts",
     "test:security": "node --experimental-strip-types --no-warnings scripts/test-security.ts",
     "catalog:verify": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/catalog-verify.ts",
     "catalog:check": "npm run catalog:verify --",
