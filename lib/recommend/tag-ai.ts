@@ -10,7 +10,8 @@ import { z } from "zod";
 import type { RecTagSource } from "../services/db.ts";
 import { INTERESTS, OCCASIONS, RECIPIENTS, STYLES, isGender, parseRecTags, type Gender, type RecTags } from "./taxonomy.ts";
 
-export const TAG_PRODUCTS_PER_MESSAGE = 50;
+/** 50 products overflowed max_tokens (the answer was cut off, measured): 25 per message, at most 50 allowed. */
+export const TAG_PRODUCTS_PER_MESSAGE = 25;
 export const TAG_MAX_TOKENS = 4_000;
 const NAME_MAX = 90;
 
@@ -127,5 +128,5 @@ export function parseTagOutput(input: unknown, products: RecTagSource[]): AiTagR
 /** Rough input+output token estimate for the dry run (about 4 characters per token). */
 export function estimateTokens(request: Anthropic.Messages.BatchCreateParams.Request, products: number): { input: number; output: number } {
   const chars = JSON.stringify(request.params.system).length + JSON.stringify(request.params.tools).length + JSON.stringify(request.params.messages).length;
-  return { input: Math.ceil(chars / 3.5), output: products * 45 };
+  return { input: Math.ceil(chars / 3.5), output: products * 90 };
 }
