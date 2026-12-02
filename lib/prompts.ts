@@ -148,12 +148,12 @@ export type WebSearchPromptOptions = {
 /**
  * Prompt C: web search in trusted Polish shops (allowed_shops).
  * Tools: web_search, web_fetch (both limited to allowed domains) and save_web_picks.
- * Used for the free result (5 products) and the paid one (10 products + dedications elsewhere).
+ * Used for the free result (5 products) and the paid one (10 products + 3 dedications in the same save call).
  */
 export function buildWebSearchSystemPrompt(options: WebSearchPromptOptions): string {
   const { count, maxSearches, maxFetches, paid } = options;
   const exact = paid
-    ? `znajdź ${count} konkretnych produktów na prezent (jeśli się nie da, co najmniej 5) w zaufanych polskich sklepach i sprawdź każdy z nich`
+    ? `znajdź ${count} RÓŻNYCH konkretnych produktów na prezent w zaufanych polskich sklepach i sprawdź każdy z nich (klient zapłacił za ${count}; jeśli naprawdę nie da się znaleźć tylu, zapisz tyle sprawdzonych, ile znalazłeś, a resztę uzupełnimy sami)`
     : `znajdź dokładnie ${count} konkretnych produktów na prezent w zaufanych polskich sklepach i sprawdź każdy z nich`;
   return `Jesteś asystentem serwisu Prezentoskop. ${
     paid
@@ -185,7 +185,7 @@ ${DESCRIPTION_DATA_RULES}
 ${DESCRIPTION_SUBCULTURE_RULE}
 ${DESCRIPTION_REASON_RULE}
 
-Na koniec wywołaj save_web_picks z ${paid ? `${count} sprawdzonymi produktami (min. 5)` : `${count} sprawdzonymi produktami`}:
+Na koniec wywołaj save_web_picks z ${count} sprawdzonymi produktami:
 - name: nazwa produktu ze strony,
 - price_pln: aktualna cena brutto w zł jako liczba,
 - shop: nazwa sklepu,
@@ -193,14 +193,18 @@ Na koniec wywołaj save_web_picks z ${paid ? `${count} sprawdzonymi produktami (
 - category: jedna kategoria z listy narzędzia,
 - reason: 1 zdanie po polsku (maks. 120 znaków), dlaczego to pasuje do tej osoby; bez odniesień do wyglądu, wieku ani cech ciała${
     paid
-      ? "."
+      ? `,
+- dedications (raz, na końcu, zawsze 3, także gdy znalazłeś mniej produktów): 3 różne dedykacje na bilecik po polsku (ciepła, zabawna, krótka i elegancka), każda maks. 200 znaków, bez emoji i imion, dopasowane do okazji, odbiorcy i zainteresowań, w formach neutralnych płciowo; bez odniesień do wyglądu, wieku ani cech ciała.`
       : `,
 - summary (raz, na końcu): 2–3 zdania po polsku (maks. 400 znaków) dla osoby kupującej prezent: który produkt (pierwszy na liście) najlepiej trafi i dlaczego. Kolejność produktów: od najlepiej dopasowanego.`
   }`;
 }
 
-/** The save_web_picks tool for a run that returns up to `count` products. */
-export function buildSaveWebPicksTool(count: number, withSummary: boolean) {
+/**
+ * The save_web_picks tool for a run that returns up to `count` products. The paid run also writes its 3 gift-card
+ * dedications in this same call (no extra request).
+ */
+export function buildSaveWebPicksTool(count: number, withSummary: boolean, withDedications = false) {
   return {
     name: "save_web_picks",
     description: `Zapisuje sprawdzone produkty z zaufanych sklepów (maks. ${count}).`,
@@ -209,6 +213,9 @@ export function buildSaveWebPicksTool(count: number, withSummary: boolean) {
       properties: {
         ...(withSummary
           ? { summary: { type: "string", description: "2–3 zdania: który produkt (pierwszy) najlepiej pasuje i dlaczego" } }
+          : {}),
+        ...(withDedications
+          ? { dedications: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 3, description: "3 dedykacje na bilecik" } }
           : {}),
         picks: {
           type: "array",
@@ -228,7 +235,7 @@ export function buildSaveWebPicksTool(count: number, withSummary: boolean) {
           },
         },
       },
-      required: withSummary ? ["picks", "summary"] : ["picks"],
+      required: [...(withSummary ? ["picks", "summary"] : ["picks"]), ...(withDedications ? ["dedications"] : [])],
     },
   };
 }

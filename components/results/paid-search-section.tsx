@@ -59,16 +59,32 @@ export function PaidSearchSection({
   if (IN_PROGRESS.includes(status)) return <SearchProgress resultId={resultId} status={status} />;
 
   if (status === "refunded") {
+    const found = webPicks?.length ?? 0;
     return (
       <Section>
         <div className="flex items-start gap-3 rounded-xl bg-secondary p-4 text-sm">
           <RotateCcw className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p>
-            Przepraszamy! Tym razem nie udało się znaleźć co najmniej 5 sprawdzonych prezentów w innych sklepach, więc
-            automatycznie zwróciliśmy pieniądze. Zwrot pojawi się na koncie w ciągu kilku dni roboczych. Twoje darmowe
-            propozycje powyżej zostają.
-          </p>
+          {found > 0 ? (
+            <p>
+              Znaleźliśmy tylko {found} sprawdzonych {found === 1 ? "propozycję" : "propozycji"}, więc zwróciliśmy całą
+              kwotę. Te propozycje możesz obejrzeć za darmo. Zwrot pojawi się na koncie w ciągu kilku dni roboczych.
+            </p>
+          ) : (
+            <p>
+              Przepraszamy! Tym razem nie udało się znaleźć 10 sprawdzonych propozycji, więc automatycznie zwróciliśmy
+              pieniądze. Zwrot pojawi się na koncie w ciągu kilku dni roboczych. Twoje darmowe propozycje powyżej
+              zostają.
+            </p>
+          )}
         </div>
+        {found > 0 && webPicks && (
+          <ol className="flex flex-col gap-4">
+            {webPicks.map((pick, index) => (
+              <ProductCard key={pick.url} card={fromWebPick(pick, index, resultId)} />
+            ))}
+          </ol>
+        )}
+        {found > 0 && dedications && <DedicationList dedications={dedications} />}
       </Section>
     );
   }
@@ -76,12 +92,6 @@ export function PaidSearchSection({
   if (status === "ready" && webPicks && webPicks.length > 0) {
     return (
       <Section>
-        {webPicks.some((pick) => pick.source === "pool") && (
-          <p className="rounded-2xl border-[3px] border-ink bg-lilac/60 p-4 text-sm font-semibold">
-            Nie wszystkie propozycje udało się znaleźć w internecie: część pochodzi z naszej puli sprawdzonych produktów
-            (linki mogą być partnerskie, szczegóły w „Jak zarabiamy”).
-          </p>
-        )}
         <ol className="flex flex-col gap-4">
           {webPicks.map((pick, index) => (
             <ProductCard key={pick.url} card={fromWebPick(pick, index, resultId)} />
@@ -181,10 +191,10 @@ function SearchProgress({ resultId, status }: { resultId: string; status: PaidSt
 }
 
 const BENEFITS = [
-  { icon: Gift, text: "10 prezentów zamiast 5, z całego internetu" },
+  { icon: Gift, text: "10 propozycji zamiast 5, z całego internetu" },
   { icon: BadgeCheck, text: "Sprawdzona cena i dostępność każdego produktu" },
   { icon: PenLine, text: "Do tego 3 dedykacje na bilecik do wyboru" },
-  { icon: RotateCcw, text: "Zwrot pieniędzy, jeśli znajdziemy mniej niż 5 prezentów" },
+  { icon: RotateCcw, text: "Zwrot pieniędzy, jeśli znajdziemy mniej niż 10 propozycji" },
 ];
 
 const promoDate = new Intl.DateTimeFormat("pl-PL", {
@@ -341,7 +351,7 @@ function OfferPicker({ resultId, quote, packUsedUp }: { resultId: string; quote:
           {offer === "pack10" ? `Kup pakiet za ${grosze(amount)}` : `Szukaj za ${grosze(amount)}`}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
-          Płatność jednorazowa: BLIK lub karta (Stripe). Jeśli nie znajdziemy co najmniej 5 prezentów, przy jednym
+          Płatność jednorazowa: BLIK lub karta (Stripe). Jeśli znajdziemy mniej niż 10 propozycji, przy jednym
           wyszukiwaniu zwracamy pieniądze, a przy pakiecie wyszukiwanie wraca do pakietu.
         </p>
         {error && (
@@ -433,7 +443,7 @@ function PackRedeem({
       <div className="flex flex-col gap-4 rounded-2xl border-[3px] border-ink bg-lilac/60 p-5 shadow-[5px_5px_0_var(--ink)]">
         {creditRestored && (
           <p className="rounded-lg bg-secondary p-3 text-sm" role="status">
-            Tym razem nie znaleźliśmy co najmniej 5 sprawdzonych prezentów, więc to wyszukiwanie wróciło do Twojego
+            Tym razem znaleźliśmy mniej niż 10 sprawdzonych propozycji, więc to wyszukiwanie wróciło do Twojego
             pakietu. Możesz spróbować jeszcze raz.
           </p>
         )}

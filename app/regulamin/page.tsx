@@ -101,8 +101,11 @@ export default function TermsPage() {
         <ul>
           <li>
             To usługa cyfrowa. Obejmuje: przeszukanie przez AI zaufanych polskich sklepów w całym internecie,
-            sprawdzenie na stronie każdego produktu ceny i dostępności, przedstawienie do 10 propozycji (zamiast 5
-            z wyniku darmowego, bez powtórzeń z niego) oraz 3 dedykacji na bilecik.
+            sprawdzenie na stronie każdego produktu ceny i dostępności, przedstawienie 10 propozycji (zamiast 5
+            z wyniku darmowego, bez powtórzeń z niego) oraz 3 dedykacji na bilecik. Jeśli wyszukiwanie w internecie
+            znajdzie mniej niż 10 produktów, brakujące propozycje uzupełniamy produktami z naszej bazy, których link,
+            cenę i dostępność sprawdziliśmy w ciągu ostatnich 7 dni. Gdy mimo to nie uzbieramy 10 propozycji, stosujemy
+            zwrot opisany poniżej.
           </li>
           <li>
             Dostępne są dwie oferty: <strong>jedno wyszukiwanie</strong> (4,99 zł brutto) oraz{" "}
@@ -113,8 +116,8 @@ export default function TermsPage() {
           </li>
           <li>
             Pakiet nie ma terminu ważności ani konta: dostęp do niego daje przeglądarka, w której go kupiono, oraz link
-            do pakietu pokazywany po zakupie (nie udostępniaj go). Wyszukiwanie z pakietu, które nie znajdzie co
-            najmniej 5 sprawdzonych produktów, wraca do pakietu. <Review>do weryfikacji przez prawnika: zwrot za
+            do pakietu pokazywany po zakupie (nie udostępniaj go). Wyszukiwanie z pakietu, które nie znajdzie 10
+            sprawdzonych propozycji, wraca do pakietu (nie zużywa wyszukiwania). <Review>do weryfikacji przez prawnika: zwrot za
             niewykorzystane wyszukiwania z pakietu i prawo odstąpienia</Review>
           </li>
           <li>Umowa zostaje zawarta z chwilą potwierdzenia płatności. Wyniki pojawiają się zwykle w ciągu 1–3 minut.</li>
@@ -126,9 +129,9 @@ export default function TermsPage() {
             <strong>Sprzedawcą produktów jest dany sklep</strong>, nie my. Część linków może być linkami partnerskimi.
           </li>
           <li>
-            <strong>Automatyczny zwrot</strong>: jeśli przy pojedynczym wyszukiwaniu nie znajdziemy co najmniej 5
-            sprawdzonych produktów albo wystąpi błąd, automatycznie zwracamy całą zapłaconą kwotę tą samą metodą
-            płatności. Nie musisz o to prosić.
+            <strong>Automatyczny zwrot</strong>: jeśli przy pojedynczym wyszukiwaniu znajdziemy mniej niż 10
+            sprawdzonych propozycji albo wystąpi błąd, automatycznie zwracamy całą zapłaconą kwotę tą samą metodą
+            płatności. Nie musisz o to prosić. Znalezione propozycje możesz wtedy obejrzeć za darmo.
             Zwrot zlecamy od razu, a jego zaksięgowanie zależy od banku (zwykle do <Val v={LEGAL.refundDays} ph="[LICZBA]" /> dni roboczych).
             Darmowe wyniki pozostają dostępne.
           </li>

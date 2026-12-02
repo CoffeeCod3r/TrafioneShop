@@ -25,7 +25,8 @@ export async function GET(
   const result = await repos.results.getById(resultId).catch(() => null);
   const picks = Array.isArray(result?.web_picks) ? result.web_picks : [];
   const pick = webPickSchema.safeParse(picks[position]);
-  if (!result || result.paid_status !== "ready" || !pick.success) return Response.redirect(home, 302);
+  // "refunded": the products that were found stay available for free next to the refund notice.
+  if (!result || (result.paid_status !== "ready" && result.paid_status !== "refunded") || !pick.success) return Response.redirect(home, 302);
 
   const shops = await repos.allowedShops.listActive().catch(() => []);
   const target = safeOutboundUrl(pick.data.outboundUrl, request.url, [...shops.map((shop) => shop.domain), ...affiliateNetworkDomains()]);
