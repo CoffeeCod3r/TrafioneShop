@@ -200,6 +200,56 @@ async function writeDedications(job: SearchJob, answers: QuizAnswers, styleProfi
   }
 }
 
+
+/**
+ * The ranked candidates of a paid search: pool rows -> stages (strict budget and interest, related interests, the
+ * rest) -> the finer score inside a stage. Pure; npm run eval:paid uses it on the real database too.
+ */
+export function rankPaidCandidates(
+  rows: Parameters<typeof stagedCandidates>[0],
+  input: {
+    answers: QuizAnswers;
+    wanted: Wanted;
+    avoid: string[];
+    seed: string;
+    budget: number;
+    /** What the free result already showed. */
+    excluded: { ids: ReadonlySet<string>; names: readonly string[]; urls: ReadonlySet<string> };
+  },
+): Candidate[] {
+  const { answers, wanted, budget, excluded } = input;
+  const staged = stagedCandidates(
+    rows.filter((row) => row.status === "active" && !excluded.ids.has(row.id)),
+    answers,
+    input.avoid,
+    input.seed,
+    wanted,
+  ).filter(({ item }) => {
+    if (item.row.price_pln > budget || excluded.names.some((name) => isSameProduct(name, item.row.name))) return false;
+    const key = normalizeUrl(item.row.affiliate_url);
+    return !(key && excluded.urls.has(key));
+  });
+  // Stage first (strict budget and interest before related interests), then the finer score inside a stage.
+  return staged
+    .map((candidate) => ({ ...candidate, deep: deepScore(candidate.item, wanted, budget) }))
+    .sort((a, b) => a.stage - b.stage || b.deep - a.deep || a.item.row.id.localeCompare(b.item.row.id))
+    .map(({ item, stage }) => ({ item, stage }));
+}
+
+/** Fetch of the pool for a paid search (shared with the eval). */
+export function paidPoolQuery(wanted: Wanted, budget: number, freshWithinDays: number | undefined = PAID_FRESH_DAYS) {
+  const wide = band(budget, BAND_WIDE);
+  return {
+    minPrice: wide.min,
+    maxPrice: budget,
+    networkDomains: affiliateNetworkDomains(),
+    limit: POOL_LIMIT,
+    tags: [...wanted.interests, ...wanted.lifestyleInterests, ...wanted.related],
+    recipient: wanted.recipients[0],
+    freshWithinDays,
+  };
+}
+
 /**
  * One paid search of the database for one result. Never throws. On success the result is "ready"; when fewer than 10
  * products from 5 shops were found the products are stored on the result (still "searching") and
@@ -223,31 +273,15 @@ export async function runPaidDbSearch(job: SearchJob, deps: DbSearchDeps = {}): 
     const excludedNames = freeProducts.map((product) => product.name);
     const excludedUrls = new Set(freeProducts.flatMap((product) => [product.url, product.affiliate_url]).flatMap((url) => (url ? (normalizeUrl(url) ?? []) : [])));
 
-    const wide = band(budget, BAND_WIDE);
-    const rows = await repos.products.recommendPool({
-      minPrice: wide.min,
-      maxPrice: budget,
-      networkDomains: affiliateNetworkDomains(),
-      limit: POOL_LIMIT,
-      tags: [...wanted.interests, ...wanted.lifestyleInterests, ...wanted.related],
-      recipient: wanted.recipients[0],
-      freshWithinDays: PAID_FRESH_DAYS,
-    });
-    const staged = stagedCandidates(
-      rows.filter((row) => row.status === "active" && !excludedIds.has(row.id)),
-      answers.data,
-      result.avoid,
-      seed,
+    const rows = await repos.products.recommendPool(paidPoolQuery(wanted, budget));
+    const ordered = rankPaidCandidates(rows, {
+      answers: answers.data,
       wanted,
-    ).filter(({ item }) => {
-      if (item.row.price_pln > budget || excludedNames.some((name) => isSameProduct(name, item.row.name))) return false;
-      const key = normalizeUrl(item.row.affiliate_url);
-      return !(key && excludedUrls.has(key));
+      avoid: result.avoid,
+      seed,
+      budget,
+      excluded: { ids: excludedIds, names: excludedNames, urls: excludedUrls },
     });
-    // Stage first (strict budget and interest before related interests), then the finer score inside a stage.
-    const ordered: Candidate[] = staged
-      .map((candidate) => ({ ...candidate, deep: deepScore(candidate.item, wanted, budget) }))
-      .sort((a, b) => a.stage - b.stage || b.deep - a.deep || a.item.row.id.localeCompare(b.item.row.id));
     const stageOf = new Map(ordered.map(({ item, stage }) => [item.row.id, stage]));
     const rankOrder = ordered.map(({ item }) => item);
 
