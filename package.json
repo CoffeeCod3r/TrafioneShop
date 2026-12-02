@@ -31,7 +31,11 @@
     "guides:refresh": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/refresh-guides.ts",
     "edge:sync": "node scripts/sync-edge.mjs",
     "edge:deploy": "node scripts/sync-edge.mjs && supabase functions deploy run-search --no-verify-jwt && supabase functions deploy check-links --no-verify-jwt",
-    "seed":"node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/seed.ts"
+    "seed": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/seed.ts",
+    "shops:seed": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/shops-seed.ts",
+    "shops:probe": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/shops-probe.ts",
+    "catalog:crawl": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/catalog-crawl.ts",
+    "test:crawl": "node --experimental-strip-types --no-warnings scripts/test-crawl.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

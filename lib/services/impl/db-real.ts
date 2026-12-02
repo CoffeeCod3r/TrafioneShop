@@ -34,6 +34,124 @@ export function createRealRepos(): Repos {
   const views = () => getSupabase() as unknown as { from(view: string): ReturnType<ReturnType<typeof getSupabase>["from"]> };
 
   return {
+    crawl: {
+      async syncShopSeeds(seeds) {
+        const { data: existing, error } = await db().from("allowed_shops").select("id, domain");
+        if (error) fail("Loading shops", error);
+        const byDomain = new Map(existing.map((row) => [row.domain, row.id]));
+        let inserted = 0;
+        let updated = 0;
+        const fresh = seeds.filter((seed) => !byDomain.has(seed.domain));
+        if (fresh.length > 0) {
+          // New shops start inactive: the probe switches on those that can really be crawled.
+          const { error: insertError } = await db()
+            .from("allowed_shops")
+            .insert(fresh.map((seed) => ({ domain: seed.domain, name: seed.name, tier: seed.tier, categories: seed.categories, sitemap_url: seed.sitemap ?? null, active: false, has_affiliate: false, deeplink_template: null, network: null })));
+          if (insertError) fail("Saving shops", insertError);
+          inserted = fresh.length;
+        }
+        for (const seed of seeds.filter((item) => byDomain.has(item.domain))) {
+          const { error: updateError } = await db().from("allowed_shops").update({ name: seed.name, tier: seed.tier, categories: seed.categories }).eq("domain", seed.domain);
+          if (updateError) fail("Updating shop", updateError);
+          updated++;
+        }
+        return { inserted, updated };
+      },
+      async listShops() {
+        const { data, error } = await db().from("allowed_shops").select("*").order("last_crawl_at", { ascending: true, nullsFirst: true }).order("domain");
+        if (error) fail("Loading shops", error);
+        return data;
+      },
+      async saveProbe(shopId, patch) {
+        const { error } = await db().from("allowed_shops").update(patch).eq("id", shopId);
+        if (error) fail("Saving probe", error);
+      },
+      async loadKnown(domain) {
+        const rows = await fetchAll(
+          (from, to) => db().from("products").select("external_id, name_key").eq("shop_domain", domain).eq("source", "crawl").order("external_id").range(from, to),
+          "Loading known products",
+        );
+        return {
+          externalIds: new Set(rows.map((row) => row.external_id)),
+          nameKeys: new Set(rows.flatMap((row) => (row.name_key ? [row.name_key] : []))),
+        };
+      },
+      async upsertCrawled(rows) {
+        for (let from = 0; from < rows.length; from += UPSERT_CHUNK) {
+          const chunk = rows.slice(from, from + UPSERT_CHUNK).map((row) => ({
+            network: "direct",
+            merchant: row.merchant,
+            external_id: row.external_id,
+            name: row.name,
+            description: row.description,
+            price_pln: row.price_pln,
+            affiliate_url: row.url,
+            url: row.url,
+            final_url: row.url,
+            commission_rate: 0,
+            in_stock: true,
+            status: "active" as const,
+            source: "crawl" as const,
+            failed_checks: 0,
+            checked_at: row.checked_at,
+            last_check_at: row.checked_at,
+            last_check_result: "crawl",
+            price_checked: row.price_pln,
+            brand: row.brand,
+            crawl_category: row.crawl_category,
+            shop_domain: row.shop_domain,
+            name_key: row.name_key,
+          }));
+          // Tags, recipients, category and rec_tags are not in the payload: an update keeps what the tagging step wrote.
+          const { error } = await db().from("products").upsert(chunk, { onConflict: "network,external_id" });
+          if (error) fail("Saving crawled products", error);
+        }
+      },
+      async saveCursor(shopId, cursor, crawledAt) {
+        const { error } = await db().from("allowed_shops").update({ crawl_cursor: cursor, last_crawl_at: crawledAt }).eq("id", shopId);
+        if (error) fail("Saving crawl cursor", error);
+      },
+      async listForRuleTagging({ all, limit }) {
+        const columns = "id, name, description, category, price_pln, merchant, tags, recipients, status, tagged_at, crawl_category, shop_domain";
+        const rows = await fetchAll(
+          (from, to) => {
+            let query = db().from("products").select(columns).eq("source", "crawl").in("status", ["active", "pending"]);
+            if (!all) query = query.or("tagged_at.is.null,status.eq.pending");
+            return query.order("id").range(from, to);
+          },
+          "Loading products to tag",
+        );
+        return (limit ? rows.slice(0, limit) : rows) as never;
+      },
+      async saveRuleTags(patches) {
+        for (let from = 0; from < patches.length; from += UPDATE_CHUNK) {
+          await Promise.all(
+            patches.slice(from, from + UPDATE_CHUNK).map(async ({ id, ...patch }) => {
+              const { error } = await db().from("products").update(patch).eq("id", id);
+              if (error) fail("Saving rule tags", error);
+            }),
+          );
+        }
+      },
+      async listForCoverage() {
+        const rows = await fetchAll(
+          (from, to) =>
+            db().from("products").select("id, price_pln, tags, recipients, merchant, status, network, category, last_check_at, shop_domain").neq("network", "demo").order("id").range(from, to),
+          "Loading products for coverage",
+        );
+        return rows.map((row) => ({ ...row, price_pln: Number(row.price_pln) })) as never;
+      },
+      async createRun(kind) {
+        const { data, error } = await db().from("catalog_runs").insert({ kind }).select("*").single();
+        if (error) fail("Creating catalog run", error);
+        return data as never;
+      },
+      async finishRun(id, patch) {
+        const { error } = await db().from("catalog_runs").update({ ...patch, finished_at: new Date().toISOString() }).eq("id", id);
+        if (error) fail("Saving catalog run", error);
+      },
+    },
+
     catalog: {
       async listCheckable() {
         // Every product that is not gone (broken) and not a demo row; out_of_stock ones are checked again, they may
@@ -324,12 +442,13 @@ export function createRealRepos(): Repos {
         if (error) fail("Candidate query", error);
         return data;
       },
-      async recommendPool({ minPrice, maxPrice, networkDomains, limit }) {
+      async recommendPool({ minPrice, maxPrice, networkDomains, limit, tags }) {
         const { data, error } = await db().rpc("recommend_pool", {
           p_min_price: minPrice,
           p_max_price: maxPrice,
           p_network_domains: [...networkDomains],
           p_limit: limit,
+          ...(tags && tags.length > 0 ? { p_tags: [...tags] } : {}),
         });
         if (error) fail("Recommendation pool query", error);
         return (data ?? []).map((row) => ({ ...row, price_pln: Number(row.price_pln), clicks_30d: Number(row.clicks_30d) }));

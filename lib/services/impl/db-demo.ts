@@ -8,6 +8,7 @@ import type {
   AiUsageRow,
   AllowedShopRow,
   CatalogCheckRunRow,
+  CatalogRunRow,
   ClickRow,
   GuideProductRow,
   PriceHistoryRow,
@@ -43,6 +44,7 @@ type DemoData = {
   catalog_check_runs: CatalogCheckRunRow[];
   warm_results?: WarmResultRow[];
   price_history: PriceHistoryRow[];
+  catalog_runs?: CatalogRunRow[];
 };
 
 export function demoDbPath(): string {
@@ -124,6 +126,99 @@ function byPriceDesc(a: ProductRow, b: ProductRow): number {
 
 export function createDemoRepos(): Repos {
   return {
+    crawl: {
+      syncShopSeeds: (seeds) =>
+        write((data) => {
+          let inserted = 0;
+          let updated = 0;
+          for (const seed of seeds) {
+            const existing = data.allowed_shops.find((shop) => shop.domain === seed.domain);
+            if (existing) {
+              Object.assign(existing, { name: seed.name, tier: seed.tier, categories: seed.categories });
+              updated++;
+            } else {
+              data.allowed_shops.push({
+                id: randomUUID(), domain: seed.domain, name: seed.name, active: false, has_affiliate: false, deeplink_template: null,
+                network: null, web_search: true, tier: seed.tier, categories: seed.categories, sitemap_url: seed.sitemap ?? null,
+              });
+              inserted++;
+            }
+          }
+          return { inserted, updated };
+        }),
+      listShops: () =>
+        read((data) => [...data.allowed_shops].sort((a, b) => (a.last_crawl_at ?? "").localeCompare(b.last_crawl_at ?? "") || a.domain.localeCompare(b.domain))),
+      saveProbe: (shopId, patch) =>
+        write((data) => {
+          const shop = data.allowed_shops.find((row) => row.id === shopId);
+          if (shop) Object.assign(shop, patch);
+        }),
+      loadKnown: (domain) =>
+        read((data) => {
+          const rows = data.products.filter((product) => product.source === "crawl" && product.shop_domain === domain);
+          return { externalIds: new Set(rows.map((row) => row.external_id)), nameKeys: new Set(rows.flatMap((row) => (row.name_key ? [row.name_key] : []))) };
+        }),
+      upsertCrawled: (rows) =>
+        write((data) => {
+          for (const row of rows) {
+            const existing = data.products.find((product) => product.network === "direct" && product.external_id === row.external_id);
+            const fields = {
+              merchant: row.merchant, name: row.name, description: row.description, price_pln: row.price_pln, affiliate_url: row.url, url: row.url,
+              final_url: row.url, in_stock: true, status: "active" as const, source: "crawl" as const, failed_checks: 0, checked_at: row.checked_at,
+              last_check_at: row.checked_at, last_check_result: "crawl", price_checked: row.price_pln, brand: row.brand, crawl_category: row.crawl_category,
+              shop_domain: row.shop_domain, name_key: row.name_key, updated_at: now(),
+            };
+            if (existing) Object.assign(existing, fields);
+            else {
+              data.products.push({
+                id: randomUUID(), network: "direct", external_id: row.external_id, category: null, tags: [], image_url: null, commission_rate: 0,
+                recipients: [], gift_types: [], lifestyles: [], ...fields,
+              } as unknown as ProductRow);
+            }
+          }
+        }),
+      saveCursor: (shopId, cursor, crawledAt) =>
+        write((data) => {
+          const shop = data.allowed_shops.find((row) => row.id === shopId);
+          if (shop) Object.assign(shop, { crawl_cursor: cursor, last_crawl_at: crawledAt });
+        }),
+      listForRuleTagging: ({ all, limit }) =>
+        read((data) => {
+          const rows = data.products.filter(
+            (p) => p.source === "crawl" && (p.status === "active" || p.status === "pending") && (all || !p.tagged_at || p.status === "pending"),
+          );
+          return rows.slice(0, limit ?? rows.length).map((p) => ({
+            id: p.id, name: p.name, description: p.description, category: p.category, price_pln: p.price_pln, merchant: p.merchant, tags: p.tags,
+            recipients: p.recipients ?? [], status: p.status, tagged_at: p.tagged_at ?? null, crawl_category: p.crawl_category ?? null, shop_domain: p.shop_domain ?? null,
+          })) as never;
+        }),
+      saveRuleTags: (patches) =>
+        write((data) => {
+          for (const { id, ...patch } of patches) {
+            const product = data.products.find((row) => row.id === id);
+            if (product) Object.assign(product, patch, { in_stock: patch.status === "active" });
+          }
+        }),
+      listForCoverage: () =>
+        read((data) =>
+          data.products.filter((p) => p.network !== "demo").map((p) => ({
+            id: p.id, price_pln: p.price_pln, tags: p.tags, recipients: p.recipients ?? [], merchant: p.merchant, status: p.status, network: p.network,
+            category: p.category, last_check_at: p.last_check_at, shop_domain: p.shop_domain ?? null,
+          })) as never,
+        ),
+      createRun: (kind) =>
+        write((data) => {
+          const run: CatalogRunRow = { id: randomUUID(), kind, started_at: now(), finished_at: null, status: "running", added: 0, updated: 0, rejected: 0, minutes: 0, details: {} };
+          (data.catalog_runs ??= []).push(run);
+          return run;
+        }),
+      finishRun: (id, patch) =>
+        write((data) => {
+          const run = data.catalog_runs?.find((row) => row.id === id);
+          if (run) Object.assign(run, patch, { finished_at: now() });
+        }),
+    },
+
     catalog: {
       listCheckable: () =>
         read((data) => {
@@ -411,7 +506,7 @@ export function createDemoRepos(): Repos {
           }
           return saved;
         }),
-      recommendPool: ({ minPrice, maxPrice, networkDomains, limit }) =>
+      recommendPool: ({ minPrice, maxPrice, networkDomains, limit, tags }) =>
         read((data) => {
           const domains = [...data.allowed_shops.filter((shop) => shop.active).map((shop) => shop.domain.toLowerCase()), ...networkDomains];
           const clicks = new Map<string, number>();
@@ -425,6 +520,11 @@ export function createDemoRepos(): Repos {
             const host = /^https:\/\/([^/:?#@]+)/i.exec(url)?.[1]?.toLowerCase();
             return Boolean(host && domains.some((domain) => host === domain || host.endsWith(`.${domain}`)));
           };
+          const tierOf = (url: string) => {
+            const host = /^https:\/\/([^/:?#@]+)/i.exec(url)?.[1]?.toLowerCase();
+            const shop = host ? data.allowed_shops.find((row) => row.active && (host === row.domain || host.endsWith(`.${row.domain}`))) : undefined;
+            return shop?.tier ?? null;
+          };
           return data.products
             .filter(
               (p) =>
@@ -433,9 +533,13 @@ export function createDemoRepos(): Repos {
                 p.price_pln <= maxPrice &&
                 ((p.status ?? "active") === "active" || (p.status === "pending" && ["webepartners", "awin", "demo"].includes(p.network))) &&
                 !(p.recipients ?? []).includes("none") &&
+                !(p.source === "crawl" && p.tags.length === 0) &&
                 linkAllowed(p.affiliate_url),
             )
-            .sort((a, b) => a.price_pln - b.price_pln)
+            .sort((a, b) => {
+              const wanted = (row: ProductRow) => (tags && tags.some((tag) => row.tags.includes(tag)) ? 0 : 1);
+              return wanted(a) - wanted(b) || a.price_pln - b.price_pln;
+            })
             .slice(0, limit)
             .map((p) => ({
               id: p.id, name: p.name, price_pln: p.price_pln, merchant: p.merchant, category: p.category, tags: p.tags,
@@ -443,6 +547,7 @@ export function createDemoRepos(): Repos {
               network: p.network, status: p.status, affiliate_url: p.affiliate_url, rec_tags: p.rec_tags ?? null,
               age_min: p.age_min ?? null, age_max: p.age_max ?? null, gender: p.gender ?? null, tagged_at: p.tagged_at ?? null,
               clicks_30d: clicks.get(p.id) ?? 0,
+              shop_tier: tierOf(p.affiliate_url),
             }));
         }),
       getByIds: (ids) => read((data) => data.products.filter((p) => ids.includes(p.id))),

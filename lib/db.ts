@@ -37,7 +37,7 @@ export type ResultPath = "algo" | "algo_kw" | "ai_pick" | "paid";
 export type PurchaseStatus = "paid" | "refunded";
 export type AiUsageStep = "profile" | "picks" | "web_search" | "dedications" | "free_web_search" | "catalog_build" | "catalog_tag" | "free_pick";
 export type ProductStatus = "active" | "pending" | "out_of_stock" | "broken";
-export type ProductSource = "catalog_build" | "feed" | "web_search" | "manual";
+export type ProductSource = "catalog_build" | "feed" | "web_search" | "manual" | "crawl";
 
 // ---------------------------------------------------------------------------
 // Row types
@@ -78,6 +78,11 @@ export type ProductRow = {
   price_checked: number | null;
   /** Address after redirects in the last check. */
   final_url: string | null;
+  /** Crawled products (source "crawl", migration 20261203000000): brand, the shop's breadcrumb path, the shop's domain, normalized name. */
+  brand?: string | null;
+  crawl_category?: string | null;
+  shop_domain?: string | null;
+  name_key?: string | null;
   /**
    * Quiz answers the product fits (codes from lib/quiz/schema.ts, see
    * supabase/migrations/20261128000000_product_quiz_fit.sql). Empty or missing = fits any answer.
@@ -193,6 +198,8 @@ export type RecommendPoolRow = Pick<
   gender: string | null;
   tagged_at: string | null;
   clicks_30d: number;
+  /** Tier of the product's shop (allowed_shops.tier); null for affiliate network hosts. */
+  shop_tier?: ShopTier | null;
 };
 
 export type QuizStartRow = {
@@ -212,6 +219,37 @@ export type AllowedShopRow = {
   network: string | null;
   /** false = the AI web search must not search or fetch this shop (it blocks fetches); links to it still work. */
   web_search: boolean;
+  /** Crawl fields (migration 20261203000000_catalog_crawl.sql), filled by `npm run shops:probe`. Optional: older rows/fixtures have none. */
+  crawl_ok?: boolean;
+  /** Share (0..1) of the 5 sample pages with a usable price. */
+  crawl_rate?: number | null;
+  has_jsonld?: boolean;
+  sitemap_url?: string | null;
+  /** Source text of a RegExp matching product page URLs. */
+  product_url_pattern?: string | null;
+  crawl_cursor?: string | null;
+  /** Quiz interests (ALLOWED_TAGS) the shop is a source for. */
+  categories?: string[];
+  tier?: ShopTier;
+  last_probe_at?: string | null;
+  last_crawl_at?: string | null;
+  probe_note?: string | null;
+};
+
+export type ShopTier = "general" | "category" | "niche";
+
+/** One run of the catalog workflow (migration 20261203000000_catalog_crawl.sql). */
+export type CatalogRunRow = {
+  id: string;
+  kind: "probe" | "crawl" | "tag" | "verify" | "coverage" | "all";
+  started_at: string;
+  finished_at: string | null;
+  status: "running" | "completed" | "partial" | "failed";
+  added: number;
+  updated: number;
+  rejected: number;
+  minutes: number;
+  details: Json;
 };
 
 export type ClickRow = {
@@ -302,6 +340,7 @@ export type Database = {
     Tables: {
       products: TableDef<ProductRow, "id" | "tags" | "in_stock" | "updated_at" | "failed_checks" | "status" | "source" | "price_checked" | "final_url">;
       price_history: TableDef<PriceHistoryRow, "id" | "checked_at">;
+      catalog_runs: TableDef<CatalogRunRow, "id" | "started_at" | "status" | "added" | "updated" | "rejected" | "minutes" | "details">;
       warm_results: TableDef<WarmResultRow, "product_ids" | "reasons" | "summary" | "candidates" | "categories" | "healthy" | "refreshed_at">;
       catalog_check_runs: TableDef<
         CatalogCheckRunRow,
@@ -329,7 +368,7 @@ export type Database = {
         "id" | "created_at" | "answers" | "tags" | "avoid" | "product_ids" | "reasons" | "paid_status" | "search_status"
       >;
       quiz_starts: TableDef<QuizStartRow, "id" | "created_at">;
-      allowed_shops: TableDef<AllowedShopRow, "id" | "active" | "has_affiliate" | "web_search">;
+      allowed_shops: TableDef<AllowedShopRow, "id" | "active" | "has_affiliate" | "web_search" | "crawl_ok" | "has_jsonld" | "categories" | "tier">;
       clicks: TableDef<ClickRow, "id" | "created_at">;
       purchases: TableDef<PurchaseRow, "id" | "created_at" | "status" | "offer" | "searches_total" | "searches_left">;
       subscribers: TableDef<SubscriberRow, "id" | "consent_at" | "occasions">;
@@ -350,7 +389,7 @@ export type Database = {
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
       record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
       recommend_pool: {
-        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number };
+        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[] };
         Returns: RecommendPoolRow[];
       };
     };

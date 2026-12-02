@@ -1,0 +1,6 @@
+User-agent: PrezentoskopBot
+Disallow: /
+Crawl-delay: 10
+
+User-agent: *
+Disallow: /admin
