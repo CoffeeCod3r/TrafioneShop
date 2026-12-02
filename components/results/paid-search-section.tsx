@@ -76,6 +76,12 @@ export function PaidSearchSection({
   if (status === "ready" && webPicks && webPicks.length > 0) {
     return (
       <Section>
+        {webPicks.some((pick) => pick.source === "pool") && (
+          <p className="rounded-2xl border-[3px] border-ink bg-lilac/60 p-4 text-sm font-semibold">
+            Nie wszystkie propozycje udało się znaleźć w internecie: część pochodzi z naszej puli sprawdzonych produktów
+            (linki mogą być partnerskie, szczegóły w „Jak zarabiamy”).
+          </p>
+        )}
         <ol className="flex flex-col gap-4">
           {webPicks.map((pick, index) => (
             <ProductCard key={pick.url} card={fromWebPick(pick, index, resultId)} />

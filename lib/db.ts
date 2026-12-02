@@ -210,6 +210,8 @@ export type AllowedShopRow = {
   /** Contains a `{url}` placeholder for the product URL. */
   deeplink_template: string | null;
   network: string | null;
+  /** false = the AI web search must not search or fetch this shop (it blocks fetches); links to it still work. */
+  web_search: boolean;
 };
 
 export type ClickRow = {
@@ -327,7 +329,7 @@ export type Database = {
         "id" | "created_at" | "answers" | "tags" | "avoid" | "product_ids" | "reasons" | "paid_status" | "search_status"
       >;
       quiz_starts: TableDef<QuizStartRow, "id" | "created_at">;
-      allowed_shops: TableDef<AllowedShopRow, "id" | "active" | "has_affiliate">;
+      allowed_shops: TableDef<AllowedShopRow, "id" | "active" | "has_affiliate" | "web_search">;
       clicks: TableDef<ClickRow, "id" | "created_at">;
       purchases: TableDef<PurchaseRow, "id" | "created_at" | "status" | "offer" | "searches_total" | "searches_left">;
       subscribers: TableDef<SubscriberRow, "id" | "consent_at" | "occasions">;

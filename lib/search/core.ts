@@ -103,7 +103,30 @@ export type WebSearchOutput = {
   usage: UsageEntry[];
   /** Why the last request stopped ("end_turn", "max_tokens", "pause_turn", ...): diagnostics only. */
   stopReason?: string | null;
+  /** What the shops let us read (no content, no personal data): diagnostics only. */
+  diagnostics?: FetchDiagnostics;
 };
+
+/** Counts and error codes of one run's tool results. URLs are shop pages, never user data. */
+export type FetchDiagnostics = {
+  /** Distinct result URLs returned by web_search. */
+  searchResults: number;
+  fetchOk: number;
+  /** Failed web_fetch calls: the requested URL and Anthropic's error code (url_not_accessible, too_many_requests, ...). */
+  fetchFailed: { url: string; code: string }[];
+};
+
+/** Why a proposed product was dropped by verifyWebPicks (counts only; see rejectionSummary). */
+export type RejectReason =
+  | "invalid_url"
+  | "not_https"
+  | "duplicate_url"
+  | "shop_not_allowed"
+  | "not_fetched"
+  | "over_budget"
+  | "same_as_free"
+  | "duplicate_name"
+  | `fetch_${string}`;
 
 /** Row written to products for a verified web product (network "direct", commission_rate 0). */
 export type DirectProductRow = {
@@ -145,7 +168,7 @@ export const SEARCH_LIMITS = {
   paid: { count: 10, minVerified: MIN_VERIFIED_WEB_PICKS, maxSearches: 10, maxFetches: 15, maxTokens: 4500, secondAttemptDeadlineMs: 150_000 },
 } as const;
 
-const FALLBACK_DEDICATIONS: Dedications = [
+export const FALLBACK_DEDICATIONS: Dedications = [
   "Mały prezent od serca, z najlepszymi życzeniami.",
   "Żeby było Ci miło za każdym razem, gdy na to spojrzysz.",
   "Z pozdrowieniami i uśmiechem.",
@@ -183,7 +206,7 @@ function normalizeName(value: string): string {
     .trim();
 }
 
-function isSameProduct(a: string, b: string): boolean {
+export function isSameProduct(a: string, b: string): boolean {
   const x = normalizeName(a);
   const y = normalizeName(b);
   if (!x || !y) return false;
@@ -235,8 +258,13 @@ export function verifyWebPicks(
     /** MOCK_MODE only: accept "/demo-produkt/..." links. */
     allowDemoLinks?: boolean;
     now?: Date;
+    /** Diagnostics: called once per dropped product with the reason. */
+    onReject?: (reason: RejectReason) => void;
+    /** Diagnostics: normalized URL → error code of a web_fetch that failed (tells "blocked" from "never opened"). */
+    failedFetches?: Map<string, string>;
   },
 ): WebPick[] {
+  const reject = (reason: RejectReason) => context.onReject?.(reason);
   const shops = context.shops.filter((shop) => shop.active);
   const fetched = new Map<string, string | null>();
   for (const page of context.fetchedPages) {
@@ -249,27 +277,57 @@ export function verifyWebPicks(
 
   for (const pick of raw) {
     const key = normalizeUrl(pick.url);
-    if (!key || seenUrls.has(key)) continue;
+    if (!key) {
+      reject("invalid_url");
+      continue;
+    }
+    if (seenUrls.has(key)) {
+      reject("duplicate_url");
+      continue;
+    }
 
     let shop: AllowedShopRow | undefined;
     if (pick.url.startsWith("/")) {
-      if (!context.allowDemoLinks || !pick.url.startsWith("/demo-produkt/")) continue;
+      if (!context.allowDemoLinks || !pick.url.startsWith("/demo-produkt/")) {
+        reject("invalid_url");
+        continue;
+      }
       shop = shops.find((item) => normalizeName(item.name) === normalizeName(pick.shop)) ?? shops[0];
     } else {
       let url: URL;
       try {
         url = new URL(pick.url);
       } catch {
+        reject("invalid_url");
         continue;
       }
-      if (url.protocol !== "https:") continue;
+      if (url.protocol !== "https:") {
+        reject("not_https");
+        continue;
+      }
       shop = shops.find((item) => domainMatches(url.hostname.toLowerCase(), item.domain));
     }
-    if (!shop) continue;
-    if (!fetched.has(key)) continue;
-    if (context.budget !== null && pick.price_pln > context.budget) continue;
-    if (context.freeProductNames.some((name) => isSameProduct(name, pick.name))) continue;
-    if (seenNames.some((name) => isSameProduct(name, pick.name))) continue;
+    if (!shop) {
+      reject("shop_not_allowed");
+      continue;
+    }
+    if (!fetched.has(key)) {
+      const code = context.failedFetches?.get(key);
+      reject(code ? `fetch_${code}` : "not_fetched");
+      continue;
+    }
+    if (context.budget !== null && pick.price_pln > context.budget) {
+      reject("over_budget");
+      continue;
+    }
+    if (context.freeProductNames.some((name) => isSameProduct(name, pick.name))) {
+      reject("same_as_free");
+      continue;
+    }
+    if (seenNames.some((name) => isSameProduct(name, pick.name))) {
+      reject("duplicate_name");
+      continue;
+    }
 
     seenUrls.add(key);
     seenNames.push(pick.name);
@@ -384,14 +442,64 @@ function buildUserMessage(input: WebSearchInput): string {
 }
 
 /** Collects pages fetched by web_fetch (direct or via dynamic filtering) from a response. */
-function collectFetchedPages(content: Anthropic.ContentBlock[], into: FetchedPage[]): void {
+function collectFetchedPages(
+  content: Anthropic.ContentBlock[],
+  into: FetchedPage[],
+  diagnostics?: FetchDiagnostics,
+  searchUrls?: Set<string>,
+): void {
+  // Requested URL of each web_fetch call, to name the page a failed fetch was about.
+  const requested = new Map<string, string>();
+  for (const block of content) {
+    if (block.type === "server_tool_use" && block.name === "web_fetch") {
+      requested.set(block.id, String((block.input as { url?: unknown } | null)?.url ?? ""));
+    }
+    if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+      for (const hit of block.content) if (hit.url) searchUrls?.add(hit.url);
+    }
+  }
   for (const block of content) {
     if (block.type !== "web_fetch_tool_result") continue;
     const result = block.content;
     if (result.type === "web_fetch_result" && result.url) {
       into.push({ url: result.url, retrievedAt: result.retrieved_at ?? null });
+      if (diagnostics) diagnostics.fetchOk += 1;
+    } else if (diagnostics) {
+      const code = (result as { error_code?: unknown }).error_code;
+      diagnostics.fetchFailed.push({ url: requested.get(block.tool_use_id) ?? "", code: typeof code === "string" ? code : "unknown" });
     }
   }
+}
+
+/** "code:count" pairs, most frequent first, for a flat log field. */
+export function countSummary(items: Iterable<string>, limit = 6): string {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([name, count]) => `${name}:${count}`)
+    .join(",");
+}
+
+/** Failed fetches as { normalized URL → code } for verifyWebPicks, and the shops' domains for the log. */
+export function failedFetchMap(diagnostics: FetchDiagnostics | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const failure of diagnostics?.fetchFailed ?? []) {
+    const key = normalizeUrl(failure.url);
+    if (key) map.set(key, failure.code);
+  }
+  return map;
+}
+
+export function failedFetchDomains(diagnostics: FetchDiagnostics | undefined): string[] {
+  return (diagnostics?.fetchFailed ?? []).flatMap((failure) => {
+    try {
+      return [new URL(failure.url).hostname.replace(/^www\./, "")];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /**
@@ -403,7 +511,8 @@ export async function searchWebWithClaude(
   model: string,
   input: WebSearchInput,
 ): Promise<WebSearchOutput> {
-  const domains = input.allowedShops.filter((shop) => shop.active).map((shop) => shop.domain);
+  // Shops that block fetches (web_search=false) are neither searched nor fetched; their links stay valid elsewhere.
+  const domains = input.allowedShops.filter((shop) => shop.active && shop.web_search !== false).map((shop) => shop.domain);
   if (domains.length === 0) throw new Error("No active allowed shops");
   const paid = input.kind === "paid";
 
@@ -447,6 +556,8 @@ export async function searchWebWithClaude(
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: [{ type: "text", text: buildUserMessage(input) }] }];
   const fetchedPages: FetchedPage[] = [];
+  const diagnostics: FetchDiagnostics = { searchResults: 0, fetchOk: 0, fetchFailed: [] };
+  const searchUrls = new Set<string>();
   const step: AiUsageStep = paid ? "web_search" : "free_web_search";
   const usage: UsageEntry = { step, model, inputTokens: 0, outputTokens: 0, webSearches: 0, webFetches: 0, costUsd: 0 };
   let picks: RawWebPick[] = [];
@@ -469,7 +580,8 @@ export async function searchWebWithClaude(
     addMessageUsage(usage, message.usage);
     usage.webSearches = (usage.webSearches ?? 0) + (message.usage.server_tool_use?.web_search_requests ?? 0);
     usage.webFetches = (usage.webFetches ?? 0) + (message.usage.server_tool_use?.web_fetch_requests ?? 0);
-    collectFetchedPages(message.content, fetchedPages);
+    collectFetchedPages(message.content, fetchedPages, diagnostics, searchUrls);
+    diagnostics.searchResults = searchUrls.size;
 
     stopReason = message.stop_reason ?? null;
     const budgetLeft =
@@ -523,7 +635,7 @@ export async function searchWebWithClaude(
     break;
   }
 
-  return { picks, fetchedPages, summary, usage: [usage], stopReason };
+  return { picks, fetchedPages, summary, usage: [usage], stopReason, diagnostics };
 }
 
 function readPicks(data: { picks: unknown[]; summary?: string | null }, paid: boolean): { picks: RawWebPick[]; summary: string | null } {
@@ -646,12 +758,22 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
 
     let verified: WebPick[] = [];
     let summary: string | null = null;
+    // Diagnostics for the log (counts and codes only, no personal data, no photo).
+    const rejected: string[] = [];
+    const failedCodes: string[] = [];
+    const failedDomains: string[] = [];
+    let candidates = 0;
+    let timedOut = false;
+    let attempts = 0;
     for (let attempt = 1; attempt <= 2; attempt++) {
       const needMore = paid ? verified.length < limits.minVerified : verified.length === 0;
       if (attempt === 2 && (!needMore || Date.now() - started > limits.secondAttemptDeadlineMs)) break;
+      attempts = attempt;
+      const attemptStarted = Date.now();
       try {
         const output = await ai.webSearch(input);
         usage.push(...output.usage);
+        const attemptRejected: string[] = [];
         const found = verifyWebPicks(output.picks, {
           shops,
           fetchedPages: output.fetchedPages,
@@ -659,19 +781,37 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
           freeProductNames,
           already: verified,
           allowDemoLinks: deps.allowDemoLinks,
+          onReject: (reason) => attemptRejected.push(reason),
+          failedFetches: failedFetchMap(output.diagnostics),
         });
         verified = [...verified, ...found];
         summary ??= output.summary;
+        candidates += output.picks.length;
+        rejected.push(...attemptRejected);
+        failedCodes.push(...(output.diagnostics?.fetchFailed ?? []).map((failure) => failure.code));
+        failedDomains.push(...failedFetchDomains(output.diagnostics));
         log("search.attempt", {
           kind: job.kind,
           attempt,
           raw: output.picks.length,
           verified: found.length,
+          rejected: countSummary(attemptRejected),
+          searchResults: output.diagnostics?.searchResults ?? null,
+          fetchOk: output.diagnostics?.fetchOk ?? null,
+          fetchFailed: output.diagnostics?.fetchFailed.length ?? null,
+          fetchCodes: countSummary((output.diagnostics?.fetchFailed ?? []).map((failure) => failure.code)),
+          blockedDomains: countSummary(failedFetchDomains(output.diagnostics)),
+          searches: output.usage[0]?.webSearches ?? null,
+          fetches: output.usage[0]?.webFetches ?? null,
+          seconds: Math.round((Date.now() - attemptStarted) / 1000),
           stop: output.stopReason ?? null,
           costUsd: Number((output.usage[0]?.costUsd ?? 0).toFixed(4)),
         });
       } catch (error) {
-        log("search.error", { kind: job.kind, attempt, message: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
+        const message = error instanceof Error ? error.message.slice(0, 200) : "unknown";
+        const timeout = /timed? ?out|timeout|aborted/i.test(message) || (error as { name?: string } | null)?.name === "APIConnectionTimeoutError";
+        timedOut ||= timeout;
+        log("search.error", { kind: job.kind, attempt, timeout, seconds: Math.round((Date.now() - attemptStarted) / 1000), message });
       }
       if (verified.length >= job.count) break;
     }
@@ -709,7 +849,27 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
           reasons: Object.fromEntries(picks.map((pick, index) => [productIds[index], pick.reason])) as Json,
         });
       }
+      if (paid && picks.length > 0) {
+        // Keep what WAS verified (the result stays "searching"): the app's failure handler tops it up from the
+        // product pool, or refunds and clears it. Never shown before paid_status is "ready".
+        await store.updateResult(job.resultId, { web_picks: picks as unknown as Json });
+      }
       await store.recordUsage(usage, job.resultId);
+      log("search.too_few", {
+        kind: job.kind,
+        verified: picks.length,
+        needed: paid ? limits.minVerified : job.count,
+        candidates,
+        attempts,
+        timedOut,
+        seconds: Math.round((Date.now() - started) / 1000),
+        searches: usage.reduce((sum, entry) => sum + (entry.webSearches ?? 0), 0),
+        fetches: usage.reduce((sum, entry) => sum + (entry.webFetches ?? 0), 0),
+        rejected: countSummary(rejected),
+        fetchCodes: countSummary(failedCodes),
+        blockedDomains: countSummary(failedDomains),
+        costUsd: Number(usage.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0).toFixed(4)),
+      });
       return fail(`too_few_verified_${picks.length}`, ids);
     }
 

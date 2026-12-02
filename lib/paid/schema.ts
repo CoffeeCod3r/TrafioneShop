@@ -31,6 +31,8 @@ export const webPickSchema = z.object({
   checkedAt: z.string(),
   /** Gift category (icon on the card). Optional: picks saved before categories existed have none. */
   category: z.string().max(40).nullish(),
+  /** "pool" = topped up from our checked product pool (not found by the web search). Absent = web search. */
+  source: z.enum(["pool"]).optional(),
 });
 export type WebPick = z.infer<typeof webPickSchema>;
 
