@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CatalogScope } from "@/components/catalog-scope";
 import { InfoPage } from "@/components/info/info-page";
 import { SITE_NAME } from "@/lib/site";
 
 const DESCRIPTION =
-  "Kim jestem, po co powstał Prezentoskop i jak działa AI, które dobiera prezenty z polskich sklepów. Bez obietnic, których nie spełniamy.";
+  "Kim jestem, po co powstał Prezentoskop i jak dobieramy prezenty z polskich sklepów. Bez obietnic, których nie spełniamy.";
 
 export const metadata: Metadata = {
   title: `O nas – ${SITE_NAME}`,
@@ -32,7 +33,7 @@ export default function AboutPage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2>Jak działa AI</h2>
+        <h2>Jak to działa</h2>
         <ul>
           <li>
             <strong>Quiz.</strong> Odpowiadasz na kilka pytań (dla kogo, budżet, okazja, zainteresowania, styl życia, typ
@@ -43,12 +44,18 @@ export default function AboutPage() {
             twarzy, wieku ani wyglądu, nie analizujemy zdjęć dzieci i nigdzie nie zapisujemy zdjęcia.
           </li>
           <li>
-            <strong>Wyszukiwanie.</strong> AI (model Claude firmy Anthropic) przeszukuje strony zaufanych polskich sklepów
-            z naszej listy, otwiera strony produktów i odczytuje cenę oraz dostępność.
+            <strong>Baza produktów.</strong> Produkty zbieramy automatycznie, bez AI, z publicznych map stron i danych
+            strukturalnych zaufanych polskich sklepów z naszej listy (z poszanowaniem pliku robots.txt). Do bazy
+            trafiają tylko produkty z ceną w złotych i dostępne w sklepie. Dziś to <CatalogScope />.
           </li>
           <li>
-            <strong>Sprawdzanie.</strong> Po naszej stronie weryfikujemy, że link prowadzi do sklepu z listy i że strona
-            produktu została faktycznie otwarta. Produkty, które tego nie spełniają, nie trafiają do wyniku. Przy
+            <strong>Dobór.</strong> Propozycje dobiera algorytm: dopasowuje zainteresowania, odbiorcę, wiek, styl, okazję
+            i budżet. AI (model Claude firmy Anthropic) pomaga tylko przy zdjęciu i opisie osoby oraz przy dedykacjach na
+            bilecik.
+          </li>
+          <li>
+            <strong>Sprawdzanie.</strong> Po naszej stronie sprawdzamy, że link prowadzi do sklepu z listy i że strona
+            produktu działa, a produkt jest dostępny. Produkty, które tego nie spełniają, nie trafiają do wyniku. Przy
             produkcie widzisz datę sprawdzenia ceny.
           </li>
         </ul>

@@ -72,17 +72,20 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <section>
-        <h2>3. Wyszukiwanie w sklepach (wynik darmowy i płatne „Więcej propozycji”)</h2>
+        <h2>3. Dobór produktów (wynik darmowy i płatne „Więcej propozycji”)</h2>
         <p>
-          Zarówno przy wyniku darmowym, jak i przy płatnych „Więcej propozycji” do AI (Anthropic) przekazujemy
-          wyłącznie zapisany profil stylu, tagi i odpowiedzi z quizu wraz z opisem osoby (przy płatnych dodatkowo nazwy produktów z wyniku
-          darmowego). <strong>Zdjęcie nie jest przekazywane</strong>, bo go nie przechowujemy. AI przegląda strony
-          zaufanych polskich sklepów, żeby sprawdzić ceny i dostępność. Wyszukiwanie działa w tle na naszym koncie w
-          Supabase (funkcja brzegowa), a jego postęp pokazujemy na stronie wyniku.
+          Zarówno wynik darmowy, jak i płatne „Więcej propozycji” dobieramy z naszej bazy produktów, własnym
+          algorytmem, bez AI. Do AI (Anthropic) przekazujemy dane tylko w dwóch przypadkach: (1) gdy dodasz zdjęcie albo
+          opis osoby, którego nie rozumie nasz słownik: AI wybiera wtedy 5 produktów z listy kandydatów (zdjęcie
+          opisano w pkt 2, nigdzie go nie zapisujemy); (2) przy płatnych „Więcej propozycji” AI pisze 3 dedykacje na
+          bilecik na podstawie odpowiedzi z quizu, opisu osoby i zapisanego profilu stylu. <strong>Zdjęcie nie jest
+          przekazywane do płatnego wyszukiwania</strong>, bo go nie przechowujemy.
         </p>
         <p>
-          Sprawdzone produkty (nazwa, cena, sklep, adres strony, kategoria, data sprawdzenia) zapisujemy w naszej
-          bazie produktów, bez zdjęć produktów ze sklepów. To dane o produktach, nie o Tobie.
+          Produkty do bazy zbieramy automatycznie z publicznych map stron i danych strukturalnych zaufanych polskich
+          sklepów (z poszanowaniem robots.txt), a ich cenę i dostępność sprawdzamy na stronach sklepów. Zapisujemy
+          nazwę, cenę, sklep, adres strony, kategorię i datę sprawdzenia, bez zdjęć produktów ze sklepów. To dane o
+          produktach, nie o Tobie.
         </p>
       </section>
 
@@ -170,7 +173,7 @@ export default function PrivacyPolicyPage() {
         <h2>7. Komu przekazujemy dane</h2>
         <p>Korzystamy z dostawców, którzy przetwarzają dane w naszym imieniu (podmioty przetwarzające):</p>
         <ul>
-          <li>Anthropic (analiza AI: profil stylu, dobór prezentów, wyszukiwanie w sklepach, dedykacje),</li>
+          <li>Anthropic (analiza AI: zdjęcie i opis osoby, wybór prezentów z listy kandydatów, dedykacje),</li>
           <li>
             Supabase (baza danych i funkcja brzegowa uruchamiająca wyszukiwanie, region: UE – Irlandia),
           </li>
