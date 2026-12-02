@@ -141,6 +141,11 @@ export function createRealRepos(): Repos {
         );
         return rows.map((row) => ({ ...row, price_pln: Number(row.price_pln) })) as never;
       },
+      async catalogStats() {
+        const { data, error } = await db().rpc("catalog_stats");
+        if (error) fail("Catalog stats", error);
+        return { products: Number(data?.[0]?.products ?? 0), shops: Number(data?.[0]?.shops ?? 0) };
+      },
       async createRun(kind) {
         const { data, error } = await db().from("catalog_runs").insert({ kind }).select("*").single();
         if (error) fail("Creating catalog run", error);
@@ -442,7 +447,7 @@ export function createRealRepos(): Repos {
         if (error) fail("Candidate query", error);
         return data;
       },
-      async recommendPool({ minPrice, maxPrice, networkDomains, limit, tags, recipient }) {
+      async recommendPool({ minPrice, maxPrice, networkDomains, limit, tags, recipient, freshWithinDays }) {
         const { data, error } = await db().rpc("recommend_pool", {
           p_min_price: minPrice,
           p_max_price: maxPrice,
@@ -450,6 +455,7 @@ export function createRealRepos(): Repos {
           p_limit: limit,
           ...(tags && tags.length > 0 ? { p_tags: [...tags] } : {}),
           ...(recipient ? { p_recipient: recipient } : {}),
+          ...(freshWithinDays ? { p_fresh_days: freshWithinDays } : {}),
         });
         if (error) fail("Recommendation pool query", error);
         return (data ?? []).map((row) => ({ ...row, price_pln: Number(row.price_pln), clicks_30d: Number(row.clicks_30d), clicks_recipient_30d: Number(row.clicks_recipient_30d ?? 0) }));

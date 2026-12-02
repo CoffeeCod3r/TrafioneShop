@@ -391,8 +391,12 @@ export type Database = {
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
       record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
       recommend_pool: {
-        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[]; p_recipient?: string };
+        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[]; p_recipient?: string; p_fresh_days?: number };
         Returns: RecommendPoolRow[];
+      };
+      catalog_stats: {
+        Args: Record<never, never>;
+        Returns: { products: number; shops: number }[];
       };
     };
     Enums: Record<never, never>;

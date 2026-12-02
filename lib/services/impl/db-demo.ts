@@ -206,6 +206,11 @@ export function createDemoRepos(): Repos {
             category: p.category, last_check_at: p.last_check_at, shop_domain: p.shop_domain ?? null,
           })) as never,
         ),
+      catalogStats: () =>
+        read((data) => {
+          const active = data.products.filter((p) => p.status === "active" && p.in_stock && p.network !== "demo" && !(p.source === "crawl" && p.tags.length === 0));
+          return { products: active.length, shops: new Set(active.map((p) => p.shop_domain ?? p.merchant)).size };
+        }),
       createRun: (kind) =>
         write((data) => {
           const run: CatalogRunRow = { id: randomUUID(), kind, started_at: now(), finished_at: null, status: "running", added: 0, updated: 0, rejected: 0, minutes: 0, details: {} };
@@ -506,7 +511,7 @@ export function createDemoRepos(): Repos {
           }
           return saved;
         }),
-      recommendPool: ({ minPrice, maxPrice, networkDomains, limit, tags, recipient }) =>
+      recommendPool: ({ minPrice, maxPrice, networkDomains, limit, tags, recipient, freshWithinDays }) =>
         read((data) => {
           const domains = [...data.allowed_shops.filter((shop) => shop.active).map((shop) => shop.domain.toLowerCase()), ...networkDomains];
           const clicks = new Map<string, number>();
@@ -539,6 +544,8 @@ export function createDemoRepos(): Repos {
                 ((p.status ?? "active") === "active" || (p.status === "pending" && ["webepartners", "awin", "demo"].includes(p.network))) &&
                 !(p.recipients ?? []).includes("none") &&
                 !(p.source === "crawl" && p.tags.length === 0) &&
+                (!freshWithinDays ||
+                  Math.max(Date.parse(p.last_check_at ?? "") || 0, Date.parse(p.checked_at ?? "") || 0) > Date.now() - freshWithinDays * 86_400_000) &&
                 linkAllowed(p.affiliate_url),
             )
             .sort((a, b) => {

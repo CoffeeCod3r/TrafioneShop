@@ -56,6 +56,8 @@ export type RecommendPoolQuery = {
   tags?: readonly string[];
   /** Quiz recipient: the pool also counts clicks of results for this recipient (bestsellers fallback). */
   recipient?: string;
+  /** Only products whose page was checked within this many days (the paid search: 3). */
+  freshWithinDays?: number;
   /** Affiliate network hosts allowed besides allowed_shops (lib/outbound.ts affiliateNetworkDomains()). */
   networkDomains: readonly string[];
   limit: number;
@@ -320,6 +322,8 @@ export type CrawlRepo = {
   /** Crawled products to tag: those never tagged or waiting (pending); `all` re-tags every active/pending crawled product. */
   listForRuleTagging(options: { all: boolean; limit?: number }): Promise<RuleTagSource[]>;
   saveRuleTags(patches: RuleTagPatch[]): Promise<void>;
+  /** Active products and the shops they come from: the numbers of the paid offer. */
+  catalogStats(): Promise<{ products: number; shops: number }>;
   /** Every product that is not demo, for the coverage report. */
   listForCoverage(): Promise<CoverageProductRow[]>;
   createRun(kind: CatalogRunRow["kind"]): Promise<CatalogRunRow>;

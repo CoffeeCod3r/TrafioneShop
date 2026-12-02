@@ -25,7 +25,6 @@ import {
   buildSaveWebPicksTool,
   buildWebSearchSystemPrompt,
   DEDICATIONS_SYSTEM_PROMPT,
-  SAVE_DEDICATIONS_TOOL,
   SAVE_WEB_PICKS_TOOL_NAME,
   WEB_PICK_CATEGORIES,
 } from "../prompts.ts";
@@ -666,51 +665,58 @@ function readPicks(
   };
 }
 
-const dedicationsOutputSchema = z.object({ dedications: dedicationsSchema });
+/** Reads the model's answer: a JSON array of 3 strings, also when it wraps it in a code fence or in {"dedications": [...]}. */
+export function parseDedicationsText(text: string): Dedications | null {
+  const cleaned = text.replace(/```(?:json)?/gi, "").trim();
+  const start = cleaned.search(/[[{]/);
+  if (start === -1) return null;
+  try {
+    const value: unknown = JSON.parse(cleaned.slice(start, cleaned.lastIndexOf(cleaned[start] === "[" ? "]" : "}") + 1));
+    const list = Array.isArray(value) ? value : value && typeof value === "object" ? (value as { dedications?: unknown }).dedications : null;
+    const parsed = dedicationsSchema.safeParse(list);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
-/** Prompt D: 3 gift-card dedications, one retry. Throws when both attempts fail. */
+/**
+ * Prompt D: 3 gift-card dedications. ONE call, no tools, max_tokens 400, no retry: the caller (the paid search of the
+ * database, lib/search/db-search.ts) falls back to templates when this throws.
+ */
 export async function writeDedicationsWithClaude(
   client: Anthropic,
   model: string,
   answers: QuizAnswers,
   profile: StyleProfileLike,
 ): Promise<{ dedications: Dedications; usage: UsageEntry[] }> {
-  const usage: UsageEntry[] = [];
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const message = await client.messages.create(
+  const message = await client.messages.create(
+    {
+      model,
+      max_tokens: 400,
+      system: DEDICATIONS_SYSTEM_PROMPT,
+      messages: [
         {
-          model,
-          max_tokens: 400,
-          system: DEDICATIONS_SYSTEM_PROMPT,
-          tools: [SAVE_DEDICATIONS_TOOL],
-          tool_choice: { type: "tool", name: SAVE_DEDICATIONS_TOOL.name, disable_parallel_tool_use: true },
-          messages: [
-            {
-              role: "user",
-              content: `Profil: ${profile.styleProfile}\n\n${formatAnswers(answers, false).replace(/\nZdjęcie: .*$/, "")}`,
-            },
-          ],
+          role: "user",
+          content: `Profil: ${profile.styleProfile}\n\n${formatAnswers(answers, false).replace(/\nZdjęcie: .*$/, "")}`,
         },
-        { timeout: 30_000 },
-      );
-      usage.push({
-        step: "dedications",
-        model: message.model ?? model,
-        inputTokens: promptTokens(message.usage),
-        outputTokens: message.usage.output_tokens,
-        costUsd: messageCostUsd(message.usage),
-      });
-      const toolUse = message.content.find(
-        (block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === SAVE_DEDICATIONS_TOOL.name,
-      );
-      const parsed = dedicationsOutputSchema.safeParse(toolUse?.input);
-      if (parsed.success) return { dedications: parsed.data.dedications, usage };
-    } catch {
-      // Retry once, then give up.
-    }
-  }
-  throw new Error("Dedications failed after retry");
+      ],
+    },
+    { timeout: 30_000 },
+  );
+  const usage: UsageEntry[] = [
+    {
+      step: "dedications",
+      model: message.model ?? model,
+      inputTokens: promptTokens(message.usage),
+      outputTokens: message.usage.output_tokens,
+      costUsd: messageCostUsd(message.usage),
+    },
+  ];
+  const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+  const dedications = parseDedicationsText(text);
+  if (!dedications) throw new Error("Dedications answer was not 3 valid texts");
+  return { dedications, usage };
 }
 
 // ---------------------------------------------------------------------------

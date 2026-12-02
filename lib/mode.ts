@@ -62,3 +62,12 @@ export function assertModeAllowed(): void {
     throw new Error(MOCK_MODE_IN_PRODUCTION_ERROR);
   }
 }
+
+/**
+ * PAID_WEB_SEARCH (default false): does the paid search still use the AI web search (lib/search/core.ts)?
+ * When false it is a deeper search of our own checked product database (lib/search/db-search.ts), with no web
+ * search at all. The web search code stays for the future. Server only.
+ */
+export function isPaidWebSearchEnabled(): boolean {
+  return parseBool(process.env.PAID_WEB_SEARCH, false);
+}

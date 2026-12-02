@@ -80,10 +80,12 @@ alter table public.catalog_runs enable row level security;
 --   - p_tags (optional): products sharing a tag with it come first, so a large pool does not push the wanted interests
 --     out of the p_limit window; the rest is a stable pseudo-random sample (never ordered by commission).
 --   - p_recipient (optional): clicks_recipient_30d counts the clicks of results for that recipient (the "bestsellers" of the last fallback).
+--   - p_fresh_days (optional): only products whose page was checked within that many days (the paid search uses 3).
 --   - shop_tier: the allowed shop's tier, for the niche-shop bonus of lib/recommend/score.ts.
 --   - a crawled product without any tag is not offered (it waits for a map entry, status pending).
 drop function if exists public.recommend_pool(numeric, numeric, text[], integer);
 drop function if exists public.recommend_pool(numeric, numeric, text[], integer, text[]);
+drop function if exists public.recommend_pool(numeric, numeric, text[], integer, text[], text);
 
 create or replace function public.recommend_pool(
   p_min_price numeric,
@@ -91,7 +93,8 @@ create or replace function public.recommend_pool(
   p_network_domains text[],
   p_limit integer default 1500,
   p_tags text[] default null,
-  p_recipient text default null
+  p_recipient text default null,
+  p_fresh_days integer default null
 )
 returns table (
   id uuid,
@@ -142,6 +145,7 @@ as $$
       and (p.status = 'active' or (p.status = 'pending' and p.network in ('webepartners', 'awin')))
       and not ('none' = any(coalesce(p.recipients, '{}'::text[])))
       and not (p.source = 'crawl' and cardinality(p.tags) = 0)
+      and (p_fresh_days is null or greatest(p.last_check_at, p.checked_at) > now() - make_interval(days => p_fresh_days))
   )
   select p.id, p.name, p.price_pln, p.merchant, p.category, p.tags, p.recipients, p.gift_types, p.lifestyles,
          p.network, p.status, p.affiliate_url, p.rec_tags, p.age_min, p.age_max, p.gender, p.tagged_at,
@@ -158,5 +162,28 @@ as $$
   limit greatest(1, least(p_limit, 3000));
 $$;
 
-revoke execute on function public.recommend_pool(numeric, numeric, text[], integer, text[], text) from public, anon, authenticated;
-grant execute on function public.recommend_pool(numeric, numeric, text[], integer, text[], text) to service_role;
+revoke execute on function public.recommend_pool(numeric, numeric, text[], integer, text[], text, integer) from public, anon, authenticated;
+grant execute on function public.recommend_pool(numeric, numeric, text[], integer, text[], text, integer) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- catalog_stats: the numbers shown in the paid offer ("N checked products from M Polish shops")
+-- ---------------------------------------------------------------------------
+create or replace function public.catalog_stats()
+returns table (products integer, shops integer)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select count(*)::integer as products,
+         count(distinct coalesce(p.shop_domain, p.merchant))::integer as shops
+  from public.products p
+  where p.status = 'active'
+    and p.in_stock
+    and p.network <> 'demo'
+    and not ('none' = any(coalesce(p.recipients, '{}'::text[])))
+    and not (p.source = 'crawl' and cardinality(p.tags) = 0);
+$$;
+
+revoke execute on function public.catalog_stats() from public, anon, authenticated;
+grant execute on function public.catalog_stats() to service_role;
