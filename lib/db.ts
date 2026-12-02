@@ -28,9 +28,14 @@ export type ClickSource = "free" | "web" | "share" | "free-web" | "paid-web" | "
 export type SearchStatus = "searching" | "ready";
 /** Where the free picks came from. */
 /** warm = ready top 5 of a warmed-up quiz combination (warm_results), no AI. */
-export type FreeSource = "web" | "cache" | "catalog" | "catalog_budget" | "catalog_device" | "catalog_fallback" | "warm";
+/** algo / algo_kw / ai_pick = the free algorithm-first paths; ai_fallback, ai_budget, ai_limit = ai_pick answered by the algorithm. */
+export type FreeSource =
+  | "web" | "cache" | "catalog" | "catalog_budget" | "catalog_device" | "catalog_fallback" | "warm"
+  | "algo" | "algo_kw" | "ai_pick" | "ai_fallback" | "ai_budget" | "ai_limit";
+/** Which free path made a result (lib/recommend): no AI (algo, algo_kw), one Haiku call (ai_pick), or paid. */
+export type ResultPath = "algo" | "algo_kw" | "ai_pick" | "paid";
 export type PurchaseStatus = "paid" | "refunded";
-export type AiUsageStep = "profile" | "picks" | "web_search" | "dedications" | "free_web_search" | "catalog_build" | "catalog_tag";
+export type AiUsageStep = "profile" | "picks" | "web_search" | "dedications" | "free_web_search" | "catalog_build" | "catalog_tag" | "free_pick";
 export type ProductStatus = "active" | "pending" | "out_of_stock" | "broken";
 export type ProductSource = "catalog_build" | "feed" | "web_search" | "manual";
 
@@ -81,6 +86,15 @@ export type ProductRow = {
   recipients?: string[];
   gift_types?: string[];
   lifestyles?: string[];
+  /**
+   * Recommendation tags of the free algorithm path (supabase/migrations/20261202000000_product_rec_tags.sql):
+   * { recipients, interests, styles, occasions } with values from lib/recommend/taxonomy.ts. tagged_at null = not tagged.
+   */
+  rec_tags?: Json;
+  age_min?: number | null;
+  age_max?: number | null;
+  gender?: "any" | "f" | "m";
+  tagged_at?: string | null;
 };
 
 /** Ready result of a warmed-up quiz combination (supabase/migrations/20261130020000_warm_results.sql). */
@@ -161,6 +175,24 @@ export type ResultRow = {
   /** Salted hash of the quiz answers (no photo). Set on results that came from a web search. */
   quiz_hash: string | null;
   search_started_at: string | null;
+  /** Free path of this result (null on results from before the algorithm-first path). */
+  path?: ResultPath | null;
+};
+
+/** One row of the recommend_pool() function (supabase/migrations/20261202010000_recommend_pool.sql). */
+export type RecommendPoolRow = Pick<
+  ProductRow,
+  "id" | "name" | "price_pln" | "merchant" | "category" | "tags" | "network" | "status" | "affiliate_url"
+> & {
+  recipients: string[] | null;
+  gift_types: string[] | null;
+  lifestyles: string[] | null;
+  rec_tags: Json | null;
+  age_min: number | null;
+  age_max: number | null;
+  gender: string | null;
+  tagged_at: string | null;
+  clicks_30d: number;
 };
 
 export type QuizStartRow = {
@@ -241,6 +273,7 @@ export type AiUsageRow = {
   web_fetches: number;
   /** Exact cost summed per request (null on rows written before it existed). */
   cost_usd: number | null;
+  path?: ResultPath | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -313,6 +346,11 @@ export type Database = {
       };
       consume_pack_search: { Args: { p_id: string }; Returns: boolean };
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
+      record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
+      recommend_pool: {
+        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number };
+        Returns: RecommendPoolRow[];
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

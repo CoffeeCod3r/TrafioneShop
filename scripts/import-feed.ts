@@ -58,6 +58,24 @@ async function main() {
   console.log("");
   console.log(formatImportStats(stats));
   if (stats.totals.failedFeeds > 0) process.exitCode = 1;
+
+  // New feed products get recommendation tags right away (rules, then the AI batch when ANTHROPIC_API_KEY is set;
+  // FEED_TAG_AI=0 turns the AI off). Whatever is left is picked up by catalog:tag / the nightly job.
+  if (!dryRun) {
+    const { runCatalogTag } = await import("../lib/recommend/tag-run.ts");
+    const apiKey = process.env.FEED_TAG_AI === "0" ? undefined : process.env.ANTHROPIC_API_KEY;
+    const Anthropic = apiKey ? (await import("@anthropic-ai/sdk")).default : null;
+    await runCatalogTag({
+      repos: getRepos(),
+      client: Anthropic && apiKey ? new Anthropic({ apiKey, maxRetries: 2, logLevel: "off" }) : null,
+      model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
+      limit: 5000,
+      dryRun: false,
+      maxWaitMs: 30 * 60_000,
+      maxCostUsd: Number(process.env.TAG_MAX_COST_USD ?? "0.50"),
+      log: (line) => console.log(`Tagi rekomendacji: ${line}`),
+    });
+  }
 }
 
 main().catch((error: unknown) => {

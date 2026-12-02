@@ -1,0 +1,274 @@
+/**
+ * Tests of the free "algorithm first" path (no network, no AI, temporary demo database):
+ *
+ *   npm run test:recommend
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const tempDir = mkdtempSync(path.join(tmpdir(), "recommend-test-"));
+process.env.DEMO_DB_PATH = path.join(tempDir, "db.json");
+process.env.REAL_DB = "false";
+process.env.MOCK_MODE = "true";
+
+const score = await import("../lib/recommend/score.ts");
+const { ruleTags, rulesAreEnough } = await import("../lib/recommend/rules.ts");
+const { parseRecTags } = await import("../lib/recommend/taxonomy.ts");
+const { parseTagOutput } = await import("../lib/recommend/tag-ai.ts");
+type Row = import("../lib/db.ts").RecommendPoolRow;
+type QuizAnswers = import("../lib/quiz/schema.ts").QuizAnswers;
+
+let failures = 0;
+function check(condition: boolean, text: string): void {
+  console.log(`  ${condition ? "OK  " : "FAIL"}  ${text}`);
+  if (!condition) failures++;
+}
+
+let counter = 0;
+function row(partial: Partial<Row> & { interests?: string[]; styles?: string[] }): Row {
+  counter++;
+  const { interests = [], styles = [], ...rest } = partial;
+  return {
+    id: `00000000-0000-4000-8000-${String(counter).padStart(12, "0")}`,
+    name: `Produkt ${counter}`,
+    price_pln: 80,
+    merchant: `sklep${counter}.pl`,
+    category: `kat${counter}`,
+    tags: [],
+    network: "webepartners",
+    status: "active",
+    affiliate_url: "https://webep1.com/x",
+    recipients: [],
+    gift_types: [],
+    lifestyles: [],
+    rec_tags: { interests, styles, recipients: [], occasions: [] },
+    age_min: null,
+    age_max: null,
+    gender: "any",
+    tagged_at: "2026-12-01T00:00:00Z",
+    clicks_30d: 0,
+    ...rest,
+  };
+}
+
+const answers: QuizAnswers = {
+  recipient: "girlfriend",
+  budget: 100,
+  occasion: "christmas",
+  interests: ["koty", "książki", "kawa"],
+  lifestyle: "homebody",
+  giftType: "practical",
+};
+const wanted = score.wantedFromQuiz(answers);
+
+console.log("\nCzego szukamy (quiz)");
+check(wanted.gender === "f", "dziewczyna -> płeć f");
+check(wanted.styles.includes("praktyczny"), "coś praktycznego -> styl praktyczny");
+check(wanted.lifestyleInterests.includes("dom"), "domator -> zainteresowanie dom (x1)");
+check(wanted.occasions[0] === "christmas", "święta -> okazja christmas");
+
+console.log("\nTwarde filtry");
+const range = score.band(100, score.BAND_STRICT);
+check(range.min === 34 && range.max === 115, `pasmo ±15% dla 100 zł: ${range.min}-${range.max}`);
+const male = row({ gender: "m", interests: ["koty"] });
+const kids = row({ age_max: 8, interests: ["koty", "książki"] });
+const avoided = row({ interests: ["koty", "kawa"] });
+const ok = row({ interests: ["koty"], styles: ["praktyczny"] });
+const ranked = score.rankPool([male, kids, avoided, ok], { ...wanted, avoid: ["kawa"] }, "seed");
+check(!ranked.some((item) => item.row.id === male.id), "produkt męski odpada dla dziewczyny");
+check(!ranked.some((item) => item.row.id === kids.id), "zabawka dla dzieci odpada dla dorosłej osoby");
+check(!ranked.some((item) => item.row.id === avoided.id), "produkt z unikanym zainteresowaniem odpada");
+check(ranked.length === 1 && ranked[0].row.id === ok.id, "zostaje pasujący produkt");
+const teenWanted = { ...wanted, age: 15 };
+check(!score.passesPersonFilters(row({ age_min: 18 }), teenWanted), "wiek 15 a produkt 18+ -> odpada");
+check(score.passesPersonFilters(row({ age_min: 12, age_max: 99 }), teenWanted), "wiek 15 w przedziale 12-99 -> zostaje");
+
+console.log("\nPunktacja");
+const rand = () => 0;
+const interestOnly = score.scoreRow(row({ interests: ["koty"] }), wanted, rand);
+const twoInterests = score.scoreRow(row({ interests: ["koty", "książki"] }), wanted, rand);
+const withStyle = score.scoreRow(row({ interests: ["koty"], styles: ["praktyczny"] }), wanted, rand);
+const nothing = score.scoreRow(row({ interests: ["wędkarstwo"] }), wanted, rand);
+check(twoInterests.score - interestOnly.score === 3, "każde zainteresowanie +3");
+check(withStyle.score - interestOnly.score === 2, "styl +2");
+const withRecipient = score.scoreRow(row({ interests: ["koty"], rec_tags: { interests: ["koty"], recipients: ["girlfriend"] } }), wanted, rand);
+check(withRecipient.score - interestOnly.score === 2, "odbiorca +2");
+check(nothing.score < interestOnly.score, "bez dopasowań niżej");
+const mid = score.scoreRow(row({ interests: ["koty"], price_pln: 70 }), wanted, rand);
+const edge = score.scoreRow(row({ interests: ["koty"], price_pln: 112 }), wanted, rand);
+check(mid.score > edge.score, "cena blisko środka budżetu wyżej");
+const owned = score.scoreRow(row({ interests: ["kawa"], name: "Ekspres do kawy" }), { ...wanted, owned: score.ownedStems("ma już ekspres") }, rand);
+const notOwned = score.scoreRow(row({ interests: ["kawa"], name: "Młynek do kawy" }), { ...wanted, owned: score.ownedStems("ma już ekspres") }, rand);
+check(owned.score < notOwned.score, "rzecz, którą już ma, niżej");
+const untagged = row({ tagged_at: null, rec_tags: null, name: "Drapak dla kota", category: "Zoologia > Dla kota" });
+check(score.tagsOf(untagged).interests.includes("koty"), "produkt bez tagów dostaje tagi z reguł");
+
+console.log("\nJitter (seed = id wyniku)");
+const pool = Array.from({ length: 30 }, () => row({ interests: ["koty"] }));
+const a = score.pickDiverse(score.rankPool(pool, wanted, "wynik-1")).map((item) => item.row.id).join();
+const b = score.pickDiverse(score.rankPool(pool, wanted, "wynik-1")).map((item) => item.row.id).join();
+const c = score.pickDiverse(score.rankPool(pool, wanted, "wynik-2")).map((item) => item.row.id).join();
+check(a === b, "ten sam seed -> te same propozycje");
+check(a !== c, "inny seed -> inne propozycje");
+
+console.log("\nRóżnorodność");
+const sameCat = Array.from({ length: 6 }, (_, index) => row({ interests: ["koty", "książki"], category: "ksiazki", merchant: `s${index}` }));
+const sameShop = Array.from({ length: 4 }, (_, index) => row({ interests: ["koty"], category: `c${index}`, merchant: "jeden.pl" }));
+const others = Array.from({ length: 3 }, (_, index) => row({ interests: ["kawa"], category: `x${index}` }));
+const top = score.pickDiverse(score.rankPool([...sameCat, ...sameShop, ...others], wanted, "s"));
+check(top.length === 5, "5 propozycji");
+check(top.filter((item) => item.row.category === "ksiazki").length === 1, "max 1 na kategorię");
+check(top.filter((item) => item.row.merchant === "jeden.pl").length <= 2, "max 2 na sklep");
+const oneCategory = score.pickDiverse(score.rankPool(sameCat, wanted, "s"));
+check(oneCategory.length === 5, "gdy kategoria jedna, limit kategorii puszcza (nadal 5)");
+
+console.log("\nFallback < 5");
+const thin = [row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 60 }), row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 125 })];
+const filler = [row({ interests: ["wędkarstwo"], price_pln: 90, clicks_30d: 9 }), row({ interests: ["wędkarstwo"], price_pln: 50, clicks_30d: 1 })];
+const far = [row({ interests: ["wędkarstwo"], price_pln: 10 }), row({ interests: ["wędkarstwo"], price_pln: 12 })];
+const fallbackRanked = score.rankPool([...thin, ...filler, ...far], wanted, "s");
+check(fallbackRanked[0].level === 1 && fallbackRanked[1].level === 2, "najpierw ±15%, potem ±30%");
+check(fallbackRanked[2].row.clicks_30d === 9, "potem bestsellery (kliknięcia 30 dni)");
+check(score.pickDiverse(fallbackRanked).length === 5, "nigdy pusta: 5 z poszerzeniem do każdej ceny");
+const noStyle = score.rankPool([row({ interests: ["koty"], price_pln: 70 })], wanted, "s");
+check(noStyle[0].level === 3, "bez stylu: poziom 3 (odpuszczone style)");
+check(score.pickDiverse([], 5).length === 0, "pusta pula -> pusta lista bez błędu");
+
+console.log("\nUzasadnienie z szablonu");
+const reason = score.reasonFor(score.scoreRow(row({ interests: ["koty"], styles: ["praktyczny"] }), wanted, rand), wanted);
+check(reason === "Bo kocha koty i lubi praktyczne rzeczy.", `"${reason}"`);
+check(score.reasonFor(nothing, wanted).includes("dziewczyny"), "bez dopasowań: ogólne zdanie z odbiorcą");
+
+console.log("\nTagi z reguł i z AI");
+const rules = ruleTags({ name: "Śmieszny kubek z kotem", category: "Dom > Kubki", tags: ["koty"], gift_types: [] });
+check(rules.tags.interests.includes("koty") && rules.tags.styles.includes("zabawny"), "reguły: koty + zabawny");
+check(rulesAreEnough(rules.tags), "reguły wystarczą (zainteresowanie i styl)");
+check(!ruleTags({ name: "Dekoracja ścienna", category: "Dom", tags: [] }).tags.styles.includes("ekologiczny"), "'dekoracja' nie daje stylu eko");
+check(parseRecTags({ interests: ["koty", "nieznany", "KAWA"], styles: ["goth"] }).interests.join() === "koty,kawa", "nieznane tagi odrzucone");
+const products = [
+  { id: "p1", name: "A", category: null, price_pln: 10, merchant: "m", tags: [], network: "x" },
+  { id: "p2", name: "B", category: null, price_pln: 10, merchant: "m", tags: [], network: "x" },
+];
+const parsed = parseTagOutput(
+  { products: [{ n: 1, interests: ["koty", "smoki"], recipients: ["mom"], styles: ["zabawny"], occasions: [], gender: "x" }, { n: 9, interests: ["kawa"] }, "zly"] },
+  products,
+);
+check(parsed.length === 1 && parsed[0].id === "p1", "AI: numer spoza listy i zły wpis odrzucone");
+check(parsed[0].tags.interests.join() === "koty" && parsed[0].gender === "any", "AI: nieznany tag i płeć odrzucone");
+
+console.log("\nOpis -> słownik (keywords.ts)");
+const { parseDescription, DICTIONARY_SIZE } = await import("../lib/recommend/keywords.ts");
+check(DICTIONARY_SIZE >= 300, `co najmniej 300 form w słowniku (${DICTIONARY_SIZE})`);
+const forms = ["kot", "koty", "kotów", "kotki", "kotem", "kociara"].map((word) => parseDescription(word).interests.includes("koty"));
+check(forms.every(Boolean), "odmiany: kot/koty/kotów/kotki/kotem/kociara -> koty");
+const alt = parseDescription("Alternatywka, kocha koty");
+check(alt.styles.includes("alternatywny") && alt.interests.includes("koty") && alt.fullyRecognized, "alternatywka + koty, w pełni rozpoznany");
+check(["alt", "emo", "goth"].every((word) => parseDescription(word).styles.includes("alternatywny")), "alt/emo/goth -> styl alternatywny");
+check(parseDescription("kawosz").interests.includes("kawa") && parseDescription("pije dużo kawy").interests.includes("kawa"), "kawosz / kawy -> kawa");
+const nothingLiked = parseDescription("nic nie lubi");
+check(nothingLiked.fullyRecognized && nothingLiked.interests.length === 0, "\"nic nie lubi\": same stop-słowa, rozpoznany, bez tagów");
+const brother = parseDescription("brat 15, gry");
+check(brother.age === 15 && brother.gender === "m" && brother.recipients.includes("teen") && brother.interests.includes("gry"), "brat 15, gry -> wiek 15, m, nastolatek, gry");
+const negated = parseDescription("nie lubi kawy, uwielbia herbatę");
+check(negated.avoid.includes("kawa") && !negated.interests.includes("kawa") && negated.interests.includes("herbata"), "przeczenie: kawa do unikania, herbata zostaje");
+const strange = parseDescription("pasjonat paralotniarstwa");
+check(!strange.fullyRecognized && strange.unknown.join() === "paralotniarstwa", "nierozpoznane słowo -> ai_pick i zapis słowa");
+const named = parseDescription("Zosia lubi koty");
+check(!named.fullyRecognized && named.unknown.length === 0, "imię (wielka litera) nie jest zapisywane jako nieznane słowo");
+check(parseDescription("dziwnesłowo1 xyz 42").unknown.every((word) => /^[a-z-]+$/.test(word)), "nieznane słowa: tylko litery");
+const many = parseDescription("aaa bbb ccc ddd eee fff ggg hhh");
+check(many.unknown.length === 5, "max 5 nieznanych słów na opis");
+{
+  const { choosePath } = await import("../lib/recommend/path.ts");
+  check(choosePath({ photo: false, parsed: null, mode: "smart" }) === "algo", "ścieżka: sam quiz -> algo");
+  check(choosePath({ photo: false, parsed: alt, mode: "smart" }) === "algo_kw", "ścieżka: rozpoznany opis -> algo_kw");
+  check(choosePath({ photo: false, parsed: strange, mode: "smart" }) === "ai_pick", "ścieżka: nierozpoznany opis -> ai_pick");
+  check(choosePath({ photo: false, parsed: alt, mode: "always" }) === "ai_pick", "DESCRIPTION_AI_MODE=always -> ai_pick");
+  check(choosePath({ photo: true, parsed: null, mode: "smart" }) === "ai_pick", "ścieżka: zdjęcie -> ai_pick");
+}
+const merged = score.applyDescription(score.wantedFromQuiz({ ...answers, recipient: "friend" }), brother);
+check(merged.gender === "m" && merged.age === 15 && merged.interests.includes("gry"), "opis uzupełnia płeć, wiek i zainteresowania (x3)");
+check(score.applyDescription(wanted, parseDescription("brat")).gender === "f", "płeć z quizu (dziewczyna) ma pierwszeństwo przed opisem");
+
+console.log("\nWalidacja id z AI (ai_pick)");
+const aiPick = await import("../lib/recommend/ai-pick.ts");
+const cands = Array.from({ length: 8 }, (_, index) => ({ id: `c${index + 1}`, name: `Kandydat ${index + 1}`, tags: ["koty"], price: 50 }));
+const v1 = aiPick.validateFreePicks(
+  {
+    photo_shows_child: false,
+    picks: [
+      { id: 3, reason: "Pasuje do kotów." },
+      { id: 99, reason: "Spoza listy." },
+      { id: 3, reason: "Powtórka." },
+      { id: "5", reason: "x".repeat(300) },
+      { id: 0, reason: "Zero." },
+    ],
+  },
+  cands,
+);
+check(v1.valid && v1.picks.map((pick) => pick.productId).join() === "c3,c5", "id spoza listy, 0 i powtórka odrzucone");
+check(v1.picks[1].reason.length <= 120, "uzasadnienie przycięte do 120 znaków");
+check(!aiPick.validateFreePicks({ foo: 1 }, cands).valid, "zły kształt odpowiedzi -> nieważna (jedna ponowna próba)");
+const filled = aiPick.completePicks(v1.picks, cands.slice(0, 5).map((item) => ({ productId: item.id, reason: "algo" })));
+check(filled.length === 5 && filled[0].productId === "c3" && new Set(filled.map((pick) => pick.productId)).size === 5, "brakujące miejsca uzupełnione z rankingu algorytmu, bez powtórek");
+const userText = aiPick.buildUserText({ ...answers, description: "lubi <script> koty ".repeat(30) }, cands, false);
+check(!userText.includes("<script>") && /<opis_od_uzytkownika>[^<]{0,200}<\/opis_od_uzytkownika>/.test(userText), "opis bez nawiasów ostrych, max 200 znaków");
+check(userText.split("\n").some((line) => line.startsWith("1|Kandydat 1|koty|50 zł")), "kandydaci jako linie nr|nazwa|tagi|cena");
+check(aiPick.FREE_PICK_MAX_TOKENS === 600 && aiPick.FREE_PICK_TIMEOUT_MS === 12_000, "max_tokens 600, timeout 12 s");
+check(!JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL).includes("web_"), "bez narzędzi web");
+const approxTokens = Math.ceil((aiPick.FREE_PICK_SYSTEM_PROMPT.length + JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL).length + userText.length) / 3.5);
+check(approxTokens < 4000, `wejście bez zdjęcia < 4000 tokenów (szac. ${approxTokens})`);
+
+console.log("\nPipeline (demo baza, AI podstawione)");
+const { runPipeline } = await import("../lib/recommend/pipeline.ts");
+type PickFree = Parameters<typeof runPipeline>[1]["pickFree"];
+let aiCalls = 0;
+const goodAi: PickFree = async ({ candidates }) => {
+  aiCalls++;
+  return {
+    picks: [{ productId: candidates[candidates.length - 1].id, reason: "Wybrane przez AI." }],
+    photoShowsChild: false,
+    valid: true,
+    error: false,
+    usage: [{ step: "free_pick", model: "test", inputTokens: 1000, outputTokens: 100, costUsd: 0.00015 }],
+  };
+};
+const failingAi: PickFree = async () => {
+  aiCalls++;
+  return { picks: [], photoShowsChild: false, valid: false, error: true, usage: [] };
+};
+const childAi: PickFree = async (request) => ({ ...(await goodAi(request)), photoShowsChild: true });
+const gateOk = async () => "ok" as const;
+const demoAnswers: QuizAnswers = { ...answers, recipient: "mom", interests: ["kawa", "gotowanie", "książki"] };
+
+aiCalls = 0;
+const p1 = await runPipeline({ answers: demoAnswers, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+check(p1.path === "algo" && aiCalls === 0 && p1.picks.length === 5, "sam quiz -> algo, 0 wywołań AI, 5 propozycji");
+check(p1.recommendation.ms < 300, `algorytm < 300 ms (${p1.recommendation.ms} ms, demo)`);
+const p2 = await runPipeline({ answers: { ...demoAnswers, description: "kawosz, lubi gotować" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+check(p2.path === "algo_kw" && aiCalls === 0, "opis rozpoznany -> algo_kw, 0 wywołań AI");
+const p3 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+check(p3.path === "ai_pick" && p3.freeSource === "ai_pick" && aiCalls === 1 && p3.picks.length === 5, "nierozpoznany opis -> ai_pick, 1 wywołanie, 5 propozycji");
+check(p3.aiCandidates > 5 && p3.aiCandidates <= 25, `do AI max 25 kandydatów (${p3.aiCandidates})`);
+const p4 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: failingAi, aiGate: gateOk });
+check(p4.freeSource === "ai_fallback" && p4.picks.length === 5 && p4.usage.length === 0, "błąd/timeout AI -> wynik algorytmu (5 propozycji)");
+aiCalls = 0;
+const p5 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: async () => "budget" });
+check(p5.path === "algo_kw" && p5.freeSource === "ai_budget" && aiCalls === 0, "dzienny budżet -> algorytm (algo_kw), bez AI");
+const p6 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: async () => "limit" });
+check(p6.path === "algo" && p6.freeSource === "ai_limit", "limit 5/h -> algorytm (algo), bez AI");
+const p7 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: childAi, aiGate: gateOk });
+check(p7.freeSource === "ai_fallback" && p7.notice?.startsWith("Nie analizujemy zdjęć dzieci") === true, "zdjęcie dziecka -> wynik z odpowiedzi + komunikat");
+
+console.log("\nLimit ścieżki AI (5 na IP na godzinę)");
+const { RATE_LIMITS, consumeRateLimit } = await import("../lib/rate-limit.ts");
+check(RATE_LIMITS.aiPick.limitPerDay === 5 && RATE_LIMITS.aiPick.windowMinutes === 60, "aiPick: 5 w oknie 60 minut");
+const allowed: boolean[] = [];
+for (let index = 0; index < 6; index++) allowed.push(await consumeRateLimit("aiPick", "ip-test"));
+check(allowed.slice(0, 5).every(Boolean) && allowed[5] === false, "6. wywołanie w godzinie -> limit (algorytm)");
+check(await consumeRateLimit("aiPick", "inne-ip"), "inne IP ma własny limit");
+
+rmSync(tempDir, { recursive: true, force: true });
+console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
+process.exit(failures === 0 ? 0 : 1);

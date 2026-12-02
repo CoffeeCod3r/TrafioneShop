@@ -304,6 +304,12 @@ function Dashboard({ stats, health, period }: { stats: AdminStats; health: Catal
             ["Katalog: przekroczony dzienny limit AI", num.format(stats.freeSources.catalog_budget)],
             ["Katalog: limit 3 wyszukiwań na urządzenie", num.format(stats.freeSources.catalog_device)],
             ["Katalog: wyszukiwanie w sieci nie wyszło", num.format(stats.freeSources.catalog_fallback)],
+            ["Algorytm: sam quiz (bez AI)", num.format(stats.freeSources.algo)],
+            ["Algorytm: opis rozpoznany słownikiem (bez AI)", num.format(stats.freeSources.algo_kw)],
+            ["AI wybrało z kandydatów (zdjęcie / nierozpoznany opis)", num.format(stats.freeSources.ai_pick)],
+            ["AI niedostępne, wynik z algorytmu", num.format(stats.freeSources.ai_fallback)],
+            ["Dzienny limit AI, wynik z algorytmu", num.format(stats.freeSources.ai_budget)],
+            ["Limit 5 wywołań AI na godzinę, wynik z algorytmu", num.format(stats.freeSources.ai_limit)],
             ["Wyniki sprzed zmiany (bez danych)", num.format(stats.freeSources.unknown)],
           ]}
         />

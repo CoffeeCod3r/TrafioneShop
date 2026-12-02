@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import type { StyleProfile } from "@/lib/analyze/schema";
-import type { FreeSource, ProductRow, ResultRow, SearchStatus } from "@/lib/db";
+import type { FreeSource, ProductRow, ResultPath, ResultRow, SearchStatus } from "@/lib/db";
 import { isAllowedTag } from "@/lib/tags";
 import type { Dedications, WebPick } from "@/lib/paid/schema";
 import type { QuizAnswers } from "@/lib/quiz/schema";
@@ -29,14 +29,22 @@ export async function createResult(input: {
   /** "searching": the web search is running in the background and fills in the picks later. */
   searchStatus?: SearchStatus;
   freeSource?: FreeSource | null;
+  /** Id chosen in advance (the algorithm seeds its jitter with it). */
+  id?: string;
+  path?: ResultPath | null;
+  /** Result-memory key (salted quiz hash) for a result the memory may serve again. */
+  quizHash?: string | null;
 }): Promise<{ id: string; refCode: string }> {
-  const { answers, profile, picks, summary = null, source = null, searchStatus = "ready", freeSource = null } = input;
+  const { answers, profile, picks, summary = null, source = null, searchStatus = "ready", freeSource = null, id, path = null, quizHash = null } = input;
   const results = getRepos().results;
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     const refCode = generateRefCode();
     try {
       const row = await results.create({
+        ...(id ? { id } : {}),
+        ...(path ? { path } : {}),
+        ...(quizHash ? { quiz_hash: quizHash } : {}),
         recipient: answers.recipient,
         budget_pln: answers.budget,
         occasion: answers.occasion,

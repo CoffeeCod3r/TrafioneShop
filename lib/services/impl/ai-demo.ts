@@ -92,6 +92,16 @@ export function createDemoAi(): AiService {
       };
     },
 
+    async pickFree(input) {
+      await demoDelay();
+      // Demo: the algorithm's order, reasons from the candidate's tags.
+      const picks = input.candidates.slice(0, PICKS_COUNT).map((candidate) => ({
+        productId: candidate.id,
+        reason: `Demo AI: pasuje do zainteresowań ${candidate.tags.slice(0, 2).join(" i ") || "tej osoby"}.`,
+      }));
+      return { picks, photoShowsChild: false, valid: true, error: false, usage: [fakeUsage("free_pick", { costUsd: 0 })] };
+    },
+
     async writeDedications(answers) {
       await demoDelay();
       return { dedications: [...DEDICATIONS[answers.occasion]], usage: [fakeUsage("dedications")] };

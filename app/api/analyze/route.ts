@@ -13,6 +13,7 @@ import { getClientIp, hashIp, readJsonBody, RequestBodyError } from "@/lib/reque
 import { copyRememberedResult, createResult, profileOf } from "@/lib/results";
 import { dispatchSearch, freeSearchJob } from "@/lib/search/job";
 import { consumeFreeWebSlot, DEVICE_COOKIE, findRememberedResult, isDailyBudgetExceeded, quizHash } from "@/lib/search/gates";
+import { runFreeAlgo } from "@/lib/recommend/free";
 import { getAi } from "@/lib/services/ai";
 import { getRepos } from "@/lib/services/db";
 import { getCaptcha } from "@/lib/services/captcha";
@@ -21,8 +22,8 @@ import { getCaptcha } from "@/lib/services/captcha";
 // Profile (with possible retries) + picks (with retry) + DB writes.
 export const maxDuration = 90;
 
-/** 300 KB photo + answers + token, with headroom. */
-const MAX_BODY_BYTES = 360 * 1024;
+/** 200 KB photo (base64) + answers + token, with headroom. */
+const MAX_BODY_BYTES = 260 * 1024;
 
 const DEVICE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,7 +43,7 @@ function error(status: number, message: string, extra: Record<string, unknown> =
 }
 
 /** Pipeline steps, used only to log where a request failed and to pick a user-facing message. */
-type Step = "env" | "captcha" | "rate_limit" | "memory" | "gates" | "profile" | "candidates" | "picks" | "save" | "usage";
+type Step = "env" | "captcha" | "rate_limit" | "memory" | "gates" | "profile" | "candidates" | "picks" | "save" | "usage" | "algo";
 
 class StepError extends Error {
   readonly step: Step;
@@ -76,6 +77,7 @@ const STEP_MESSAGES: Record<Step, string> = {
   picks: "Nie udało się połączyć z AI. Spróbuj ponownie za chwilę.",
   save: DB_ERROR,
   usage: DB_ERROR,
+  algo: DB_ERROR,
 };
 
 /**
@@ -143,7 +145,16 @@ export async function POST(request: Request) {
         device.isNew ? { headers: { "set-cookie": deviceCookie(device.id, env.NODE_ENV === "production") } } : undefined,
       );
 
-    // 4a. Warm path: a quiz without photo, description and "what they already have" whose recipient, budget and one
+    // 4a. Algorithm first (FREE_ENGINE=algo, the default; lib/recommend/free.ts): every free request ends here.
+    //     algo / algo_kw use no AI at all; ai_pick makes one Haiku call and falls back to the algorithm on any error.
+    //     FREE_ENGINE=legacy keeps the flow below (warm path, profile, web search or catalog picks).
+    if (env.FREE_ENGINE === "algo") {
+      const ipHash = hashIp(ip, env.IP_HASH_SALT);
+      const outcome = await runStep("algo", () => runFreeAlgo({ answers, photo: photo ?? null, source, ipHash }));
+      return respond({ resultId: outcome.resultId, refCode: outcome.refCode, profile: outcome.profile, source: "algo", notice: outcome.notice });
+    }
+
+    // 4b. Warm path: a quiz without photo, description and "what they already have" whose recipient, budget and one
     //     interest match a warmed-up combination (npm run catalog:warmup, refreshed nightly) gets its ready top 5 of
     //     checked pool products at once, without any AI call (not even the style profile).
     if (!photo && !answers.description?.trim() && !answers.ownedItems?.trim()) {

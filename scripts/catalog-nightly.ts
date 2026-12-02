@@ -5,7 +5,8 @@
  *                                           c) AI top-up of up to 10 thin cells + tags  d) report to catalog_check_runs
  *   npm run catalog:nightly -- --dry-run    show what it would do: no AI, no writes (reads the database)
  *   npm run catalog:build                   only the AI top-up (steps b, c)
- *   npm run catalog:tag                     only tags for untagged products
+ *   npm run catalog:nightly -- --steps tag  only base tags (products.tags) for untagged products
+ *   npm run catalog:tag                     recommendation tags (rec_tags, lib/recommend), also run here after build
  *
  * PowerShell swallows the "--": use $env:DRY_RUN = "1" (and $env:STEPS = "build" / "tag" / "verify") instead.
  *
@@ -28,7 +29,7 @@ type UsageEntry = import("../lib/search/core.ts").UsageEntry;
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run") || args.includes("--test") || process.env.DRY_RUN === "1";
 const stepsArg = args.find((arg) => arg.startsWith("--steps="))?.split("=")[1] ?? args[args.indexOf("--steps") + 1];
-const stepsRaw = (args.includes("--steps") || args.some((arg) => arg.startsWith("--steps=")) ? stepsArg : undefined) ?? process.env.STEPS ?? "verify,build,tag,warm";
+const stepsRaw = (args.includes("--steps") || args.some((arg) => arg.startsWith("--steps=")) ? stepsArg : undefined) ?? process.env.STEPS ?? "verify,build,tag,rectag,warm";
 const steps = new Set(stepsRaw.split(",").map((step) => step.trim()));
 const budgetUsd = Number(process.env.NIGHTLY_AI_BUDGET_USD ?? "0.30");
 const provider = (process.env.CATALOG_AI_PROVIDER ?? "anthropic").toLowerCase();
@@ -87,6 +88,10 @@ if (dryRun) {
     const untagged = await repos.catalog.listUntagged(TAG_LIMIT);
     console.log(`   Tagowanie: ${untagged.length} produktów bez tagów (maks. ${TAG_LIMIT}).`);
   }
+  if (steps.has("rectag")) {
+    const { runCatalogTag } = await import("../lib/recommend/tag-run.ts");
+    await runCatalogTag({ repos, client: null, model, limit: 5000, dryRun: true, maxWaitMs: 0, maxCostUsd: 0, log: (line) => console.log(`   Tagi rekomendacji: ${line}`) });
+  }
   process.exit(0);
 }
 
@@ -111,7 +116,7 @@ try {
     details.verifyRunId = verifySummary.run.id;
   }
 
-  const needsAi = steps.has("build") || steps.has("tag");
+  const needsAi = steps.has("build") || steps.has("tag") || steps.has("rectag");
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (needsAi && !apiKey) throw new Error("Brak ANTHROPIC_API_KEY (krok uzupełniania wymaga AI).");
   const Anthropic = needsAi ? (await import("@anthropic-ai/sdk")).default : null;
@@ -174,6 +179,24 @@ try {
     } else {
       details.tagged = 0;
     }
+  }
+
+  // Recommendation tags (rec_tags) for products without them: rules, then one Message Batch within the budget left.
+  if (steps.has("rectag")) {
+    const { runCatalogTag } = await import("../lib/recommend/tag-run.ts");
+    const left = Math.max(0, budgetUsd - spent());
+    const tagged = await runCatalogTag({
+      repos,
+      client,
+      model,
+      limit: 5000,
+      dryRun: false,
+      maxWaitMs: 30 * 60_000,
+      maxCostUsd: left,
+      log: (line) => console.log(`Tagi rekomendacji: ${line}`),
+    });
+    if (tagged.usage) usageEntries.push(tagged.usage);
+    details.recTags = { byRules: tagged.byRules, byAi: tagged.byAi, forAi: tagged.forAi, batchId: tagged.batchId, pending: tagged.pending };
   }
 
   // Ready results of the warmed-up quiz combinations, refreshed after the check so they never offer a broken or

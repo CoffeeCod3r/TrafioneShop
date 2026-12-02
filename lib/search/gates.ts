@@ -35,6 +35,24 @@ export function quizHash(answers: QuizAnswers, photoTags: readonly string[] | nu
   return createHmac("sha256", getEnv().IP_HASH_SALT).update(`quiz:${JSON.stringify(normalized)}`).digest("hex");
 }
 
+/**
+ * Key of the free ai_pick memory (no photo only): salted hash of the normalized answers and description. A different
+ * prefix than quizHash, so the web-search memory and this one never answer each other.
+ */
+export function freeAiHash(answers: QuizAnswers): string {
+  const normalized = {
+    r: answers.recipient,
+    b: answers.budget,
+    o: answers.occasion,
+    i: [...answers.interests].sort(),
+    l: answers.lifestyle,
+    g: answers.giftType,
+    w: collapse(answers.ownedItems ?? ""),
+    d: normalizeDescription(answers.description ?? ""),
+  };
+  return createHmac("sha256", getEnv().IP_HASH_SALT).update(`free-ai:${JSON.stringify(normalized)}`).digest("hex");
+}
+
 /** A ready web-search result for this quiz from the last 24 hours, if any. */
 export function findRememberedResult(hash: string): Promise<ResultRow | null> {
   const since = new Date(Date.now() - RESULT_MEMORY_HOURS * 3600 * 1000).toISOString();

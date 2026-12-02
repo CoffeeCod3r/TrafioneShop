@@ -72,6 +72,8 @@ export type UsageEntry = {
   webFetches?: number;
   /** Exact cost summed per request (lib/ai/cost.ts messageCostUsd); stored as ai_usage.cost_usd. */
   costUsd?: number;
+  /** Prompt tokens read from the prompt cache (free ai_pick path; reporting only). */
+  cacheReadTokens?: number;
 };
 
 export type WebSearchInput = {

@@ -12,9 +12,11 @@ import type {
   ClickRow,
   GuideProductRow,
   Insert,
+  Json,
   ProductRow,
   PurchaseRow,
   QuizStartRow,
+  RecommendPoolRow,
   ResultRow,
   SubscriberRow,
   Update,
@@ -44,6 +46,14 @@ export type ProductCandidateQuery = {
   limit: number;
 };
 
+export type RecommendPoolQuery = {
+  minPrice: number;
+  maxPrice: number;
+  /** Affiliate network hosts allowed besides allowed_shops (lib/outbound.ts affiliateNetworkDomains()). */
+  networkDomains: readonly string[];
+  limit: number;
+};
+
 export type ProductsRepo = {
   upsertMany(rows: ProductUpsert[]): Promise<void>;
   listInStockExternalIds(network: string): Promise<string[]>;
@@ -51,6 +61,8 @@ export type ProductsRepo = {
   /** In-stock products matching the query, highest price first (never ordered by commission; fit is ranked in code). */
   findCandidates(query: ProductCandidateQuery): Promise<ProductRow[]>;
   getByIds(ids: readonly string[]): Promise<ProductRow[]>;
+  /** The single query of the free algorithm (recommend_pool in SQL): hard filters only, scoring runs in code. */
+  recommendPool(query: RecommendPoolQuery): Promise<RecommendPoolRow[]>;
   getById(id: string): Promise<ProductRow | null>;
   /**
    * Saves products found by the web search (network "direct", commission_rate 0). One row per product
@@ -188,6 +200,20 @@ export type BuiltProductInput = {
   checked_at: string;
 };
 
+/** A product as catalog:tag sees it (rec tags not set yet). */
+export type RecTagSource = Pick<
+  ProductRow,
+  "id" | "name" | "category" | "price_pln" | "merchant" | "tags" | "recipients" | "gift_types" | "lifestyles" | "network"
+>;
+
+export type RecTagPatch = {
+  rec_tags: Json;
+  age_min: number | null;
+  age_max: number | null;
+  gender: "any" | "f" | "m";
+  tagged_at: string;
+};
+
 export type ProductTagPatch = { tags: string[]; recipients: string[]; gift_types: string[]; lifestyles: string[] };
 
 export type { PoolCoverageRow } from "../catalog-build/coverage.ts";
@@ -214,6 +240,9 @@ export type CatalogRepo = {
   /** Products in the pool without tags or gift types, for catalog:tag. */
   listUntagged(limit: number): Promise<Pick<ProductRow, "id" | "name" | "category" | "price_pln" | "merchant">[]>;
   updateTags(productId: string, patch: ProductTagPatch): Promise<void>;
+  /** In-stock products without recommendation tags (tagged_at null), for catalog:tag. */
+  listForRecTagging(limit: number): Promise<RecTagSource[]>;
+  saveRecTags(productId: string, patch: RecTagPatch): Promise<void>;
   /** Ready results of the warmed-up combinations: replaces the rows of the given combinations. */
   saveWarmResults(rows: WarmResultRow[]): Promise<void>;
   /**
@@ -222,6 +251,11 @@ export type CatalogRepo = {
    */
   findWarmResult(recipient: string, budget: number, interests: readonly string[]): Promise<WarmResultRow | null>;
   listWarmResults(): Promise<WarmResultRow[]>;
+};
+
+/** Description words the dictionary did not recognize (lib/recommend/keywords.ts), counted. */
+export type UnknownKeywordsRepo = {
+  record(words: readonly string[]): Promise<void>;
 };
 
 export type Repos = {
@@ -236,6 +270,7 @@ export type Repos = {
   aiUsage: AiUsageRepo;
   rateLimits: RateLimitsRepo;
   quizStarts: QuizStartsRepo;
+  unknownKeywords: UnknownKeywordsRepo;
 };
 
 let repos: Repos | undefined;

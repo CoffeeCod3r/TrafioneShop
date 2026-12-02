@@ -1,6 +1,6 @@
 import type { CatalogCheckRunRow, ProductRow, WarmResultRow } from "../../db.ts";
 import { FRESH_DAYS_BY_NETWORK } from "../../catalog-build/coverage.ts";
-import type { CheckableProduct, PoolCoverageRow, Repos } from "../db.ts";
+import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos } from "../db.ts";
 import { getSupabase } from "./supabase.ts";
 
 const UPSERT_CHUNK = 500;
@@ -149,6 +149,28 @@ export function createRealRepos(): Repos {
         const { error } = await db().from("products").update(patch).eq("id", productId);
         if (error) fail("Saving product tags", error);
       },
+      async listForRecTagging(limit) {
+        const rows: RecTagSource[] = [];
+        // PostgREST returns at most 1000 rows per request: page through.
+        for (let from = 0; rows.length < limit; from += 1000) {
+          const { data, error } = await db()
+            .from("products")
+            .select("id, name, category, price_pln, merchant, tags, recipients, gift_types, lifestyles, network")
+            .is("tagged_at", null)
+            .eq("in_stock", true)
+            .neq("network", "demo")
+            .order("id")
+            .range(from, Math.min(from + 999, limit - 1));
+          if (error) fail("Loading products for rec tagging", error);
+          rows.push(...(data as RecTagSource[]));
+          if (data.length < 1000) break;
+        }
+        return rows;
+      },
+      async saveRecTags(productId, patch) {
+        const { error } = await db().from("products").update(patch).eq("id", productId);
+        if (error) fail("Saving recommendation tags", error);
+      },
       async saveWarmResults(rows) {
         if (rows.length === 0) return;
         const { error } = await db().from("warm_results").upsert(rows, { onConflict: "combo_key" });
@@ -284,6 +306,16 @@ export function createRealRepos(): Repos {
         const { data, error } = await query.order("price_pln", { ascending: false }).limit(limit);
         if (error) fail("Candidate query", error);
         return data;
+      },
+      async recommendPool({ minPrice, maxPrice, networkDomains, limit }) {
+        const { data, error } = await db().rpc("recommend_pool", {
+          p_min_price: minPrice,
+          p_max_price: maxPrice,
+          p_network_domains: [...networkDomains],
+          p_limit: limit,
+        });
+        if (error) fail("Recommendation pool query", error);
+        return (data ?? []).map((row) => ({ ...row, price_pln: Number(row.price_pln), clicks_30d: Number(row.clicks_30d) }));
       },
       async getByIds(ids) {
         if (ids.length === 0) return [];
@@ -514,6 +546,14 @@ export function createRealRepos(): Repos {
           (from, to) => db().from("quiz_starts").select("*").gte("created_at", since).order("created_at").range(from, to),
           "Loading quiz starts",
         );
+      },
+    },
+
+    unknownKeywords: {
+      async record(words) {
+        if (words.length === 0) return;
+        const { error } = await db().rpc("record_unknown_keywords", { p_words: [...words] });
+        if (error) fail("Recording unknown keywords", error);
       },
     },
 
