@@ -110,6 +110,16 @@ export async function handleSearchFailure(job: SearchJob, reason: string): Promi
     await completeFreeFromCatalog(job.resultId, "catalog_fallback");
     return;
   }
+  // The web search found some products but fewer than 5: top the result up from the product pool instead of a refund.
+  // Refund only when the total stays below 5 (or the top-up itself fails).
+  if (reason.startsWith("too_few_verified_")) {
+    try {
+      const { topUpPaidFromPool } = await import("@/lib/search/pool-topup");
+      if (await topUpPaidFromPool(job)) return;
+    } catch (error) {
+      logEvent("paid.topup_failed", describeError(error));
+    }
+  }
   // Imported here: lib/web-search.ts imports this module.
   const { refundPurchase } = await import("@/lib/web-search");
   const purchase: PurchaseRow | null = job.purchaseId ? await getRepos().purchases.getById(job.purchaseId) : null;

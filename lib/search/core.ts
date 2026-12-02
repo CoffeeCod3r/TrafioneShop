@@ -168,7 +168,7 @@ export const SEARCH_LIMITS = {
   paid: { count: 10, minVerified: MIN_VERIFIED_WEB_PICKS, maxSearches: 10, maxFetches: 15, maxTokens: 4500, secondAttemptDeadlineMs: 150_000 },
 } as const;
 
-const FALLBACK_DEDICATIONS: Dedications = [
+export const FALLBACK_DEDICATIONS: Dedications = [
   "Mały prezent od serca, z najlepszymi życzeniami.",
   "Żeby było Ci miło za każdym razem, gdy na to spojrzysz.",
   "Z pozdrowieniami i uśmiechem.",
@@ -206,7 +206,7 @@ function normalizeName(value: string): string {
     .trim();
 }
 
-function isSameProduct(a: string, b: string): boolean {
+export function isSameProduct(a: string, b: string): boolean {
   const x = normalizeName(a);
   const y = normalizeName(b);
   if (!x || !y) return false;
@@ -511,7 +511,8 @@ export async function searchWebWithClaude(
   model: string,
   input: WebSearchInput,
 ): Promise<WebSearchOutput> {
-  const domains = input.allowedShops.filter((shop) => shop.active).map((shop) => shop.domain);
+  // Shops that block fetches (web_search=false) are neither searched nor fetched; their links stay valid elsewhere.
+  const domains = input.allowedShops.filter((shop) => shop.active && shop.web_search !== false).map((shop) => shop.domain);
   if (domains.length === 0) throw new Error("No active allowed shops");
   const paid = input.kind === "paid";
 
@@ -847,6 +848,11 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
           product_ids: ids,
           reasons: Object.fromEntries(picks.map((pick, index) => [productIds[index], pick.reason])) as Json,
         });
+      }
+      if (paid && picks.length > 0) {
+        // Keep what WAS verified (the result stays "searching"): the app's failure handler tops it up from the
+        // product pool, or refunds and clears it. Never shown before paid_status is "ready".
+        await store.updateResult(job.resultId, { web_picks: picks as unknown as Json });
       }
       await store.recordUsage(usage, job.resultId);
       log("search.too_few", {

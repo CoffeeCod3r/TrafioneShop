@@ -76,6 +76,7 @@ function initialData(): DemoData {
     allowed_shops: demoShops.map((shop, index) => ({
       id: `d5000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
       active: true,
+      web_search: true,
       ...shop,
     })),
   };
