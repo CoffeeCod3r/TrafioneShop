@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getEnv } from "@/lib/env";
 import { describeError, logEvent } from "@/lib/log";
+import { isProductionDeploy } from "@/lib/mode";
 import { OFFERS } from "@/lib/offers";
 import { getOffersQuote } from "@/lib/offers-server";
 import { canUsePayments } from "@/lib/payments-gate";
@@ -51,7 +52,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const siteUrl = getEnv().NEXT_PUBLIC_SITE_URL;
+    // Where Stripe sends the customer back. On production it must be our public https address: the schema default
+    // is http://localhost:3000, which would send a paying customer to a dead page. No trailing slash.
+    const siteUrl = getEnv().NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "");
+    if (isProductionDeploy() && (!siteUrl.startsWith("https://") || /^https:\/\/(localhost|127\.|\[::1\])/.test(siteUrl))) {
+      throw new Error("NEXT_PUBLIC_SITE_URL must be the public https address on the production deployment");
+    }
     const { url } = await getPayments().createCheckout({
       resultId,
       offer,

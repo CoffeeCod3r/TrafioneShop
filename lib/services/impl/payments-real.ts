@@ -1,13 +1,23 @@
 import Stripe from "stripe";
 
 import { requireEnv } from "@/lib/env";
+import { logEvent } from "@/lib/log";
+import { isProductionDeploy } from "@/lib/mode";
 import { isOfferId, OFFERS } from "@/lib/offers";
 import type { PaymentEvent, PaymentsService } from "@/lib/services/payments";
 
 let stripe: Stripe | undefined;
 
 function getStripe(): Stripe {
-  stripe ??= new Stripe(requireEnv("STRIPE_SECRET_KEY").STRIPE_SECRET_KEY, { maxNetworkRetries: 2 });
+  if (!stripe) {
+    const key = requireEnv("STRIPE_SECRET_KEY").STRIPE_SECRET_KEY;
+    // Live keys belong only to the production deployment (Netlify CONTEXT=production). Deploy Previews, branch
+    // deploys and local runs must use test keys, so a test never charges a real card.
+    if (/^[sr]k_live_/.test(key) && !isProductionDeploy()) {
+      throw new Error("A live Stripe key is configured outside the production deployment: use a test key here");
+    }
+    stripe = new Stripe(key, { maxNetworkRetries: 2 });
+  }
   return stripe;
 }
 
@@ -79,13 +89,22 @@ export function createRealPayments(): PaymentsService {
     },
 
     async verifyWebhook(rawBody, signature) {
-      if (!signature) return null;
-      try {
-        const event = getStripe().webhooks.constructEvent(rawBody, signature, requireEnv("STRIPE_WEBHOOK_SECRET").STRIPE_WEBHOOK_SECRET);
-        return toEvent(event);
-      } catch {
+      if (!signature) {
+        logEvent("webhook.signature_missing");
         return null;
       }
+      // A missing secret is a deployment mistake, not a bad request: it throws (the route answers 500, Stripe
+      // retries) instead of looking like an invalid signature.
+      const secret = requireEnv("STRIPE_WEBHOOK_SECRET").STRIPE_WEBHOOK_SECRET;
+      let event: Stripe.Event;
+      try {
+        event = getStripe().webhooks.constructEvent(rawBody, signature, secret);
+      } catch {
+        // Typical cause after going live: the test `whsec_` is still set for the live endpoint. Never log the body.
+        logEvent("webhook.signature_invalid");
+        return null;
+      }
+      return toEvent(event);
     },
   };
 }
