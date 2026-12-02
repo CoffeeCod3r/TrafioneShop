@@ -11,7 +11,14 @@ export const maxDuration = 300;
 /** POST /api/stripe/webhook – verified payment events (Stripe signature; demo: see payments-demo). */
 export async function POST(request: Request) {
   const rawBody = await request.text();
-  const event = await getPayments().verifyWebhook(rawBody, request.headers.get("stripe-signature"));
+  let event;
+  try {
+    event = await getPayments().verifyWebhook(rawBody, request.headers.get("stripe-signature"));
+  } catch (error) {
+    // Configuration problem (e.g. no webhook secret): 500 so Stripe retries and the error is visible in the logs.
+    logEvent("webhook.misconfigured", describeError(error));
+    return Response.json({ error: "Webhook not configured" }, { status: 500 });
+  }
   if (!event) return Response.json({ error: "Invalid signature" }, { status: 400 });
 
   try {
