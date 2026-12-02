@@ -80,6 +80,17 @@ export function detectProductPattern(urls: readonly string[], sitemapUrl = ""): 
   return null;
 }
 
+/** The address belongs to the shop's site (its domain or a subdomain, with or without www). */
+export function isSameSite(url: string, domain: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    const shop = domain.toLowerCase().replace(/^www\./, "");
+    return host === shop || host.endsWith(`.${shop}`);
+  } catch {
+    return false;
+  }
+}
+
 /** URLs of a sitemap that look like product pages (own pattern, never an obvious non-product page). */
 export function filterProductUrls(urls: readonly string[], pattern: string | null, domain: string): string[] {
   const regex = pattern ? new RegExp(pattern, "i") : null;

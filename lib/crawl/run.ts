@@ -9,7 +9,7 @@ import { type CrawlCursor, advanceCursor, parseCursor, serializeCursor } from ".
 import type { RejectReason } from "./filters.ts";
 import { parseProductPage } from "./parse.ts";
 import { ROBOTS_ALLOW_ALL, MAX_CRAWL_DELAY_SEC, forbidsCrawling, parseCrawlRobots, requestIntervalMs, type CrawlRobots } from "./robots.ts";
-import { filterProductUrls, orderChildSitemaps, parseSitemap } from "./sitemap.ts";
+import { filterProductUrls, isSameSite, orderChildSitemaps, parseSitemap } from "./sitemap.ts";
 import { externalIdFor, nameKeyOf, normalizeProductUrl } from "./url.ts";
 
 export const DEFAULT_CRAWL_PER_SHOP = 120;
@@ -102,7 +102,8 @@ export async function crawlShop(shop: CrawlShop, http: Http, store: CrawlStore, 
     if (root.status === 429 || root.status === 403) return { ...report, error: "blocked" };
     if (root.status < 200 || root.status >= 300 || !root.body) return { ...report, error: `sitemap_http_${root.status}` };
     const parsedRoot = parseSitemap(root.body);
-    const children = parsedRoot.kind === "index" ? orderChildSitemaps(parsedRoot.entries).map((entry) => entry.loc) : [shop.sitemap_url];
+    // Child sitemaps of another site are never followed.
+    const children = parsedRoot.kind === "index" ? orderChildSitemaps(parsedRoot.entries.filter((entry) => isSameSite(entry.loc, shop.domain))).map((entry) => entry.loc) : [shop.sitemap_url];
     if (children.length === 0) return { ...report, error: "empty_sitemap" };
 
     const known = await store.loadKnown(shop.domain);

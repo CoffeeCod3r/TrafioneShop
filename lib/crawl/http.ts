@@ -78,7 +78,9 @@ export function createHttp(options: HttpOptions): Http {
   let requests = 0;
 
   /** Waits for this host's turn: the requests of one host queue up and start at least `interval` apart. */
-  function waitForTurn(host: string): Promise<void> {
+  function waitForTurn(rawHost: string): Promise<void> {
+    // example.pl and www.example.pl are one site: one lane, one interval (never 2 requests per second to a shop).
+    const host = hostWithoutWww(rawHost);
     const turn = (lanes.get(host) ?? Promise.resolve()).then(async () => {
       const wait = (lastStart.get(host) ?? Number.NEGATIVE_INFINITY) + (intervals.get(host) ?? defaultInterval) - options.now();
       if (wait > 0) await options.sleep(wait);
@@ -144,7 +146,7 @@ export function createHttp(options: HttpOptions): Http {
       return { status: 429, finalUrl: current, contentType: "", body: "", offSite: false };
     },
     setInterval(host, ms) {
-      intervals.set(host.toLowerCase(), ms);
+      intervals.set(hostWithoutWww(host), ms);
     },
     get requests() {
       return requests;

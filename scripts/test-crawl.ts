@@ -281,6 +281,13 @@ section("Crawler: politeness and stops");
   check(indexedReport.error === null && indexed.products.size === 4, `sitemap index: both product sitemaps are read (4 products) - got ${indexed.products.size}`);
   check(!indexHttp.fetchedPages.some((url) => url.includes("categories")), "category and blog sitemaps of the index are not read");
 
+  const foreign = fakeHttp({
+    [`${HOST}/sitemap.xml`]: '<sitemapindex><sitemap><loc>https://obcy.example/sitemap-products.xml</loc></sitemap></sitemapindex>',
+    "https://obcy.example/sitemap-products.xml": fixture("sitemap-urlset.xml"),
+  });
+  const foreignReport = await crawlShop(shop(), foreign, memoryStore().store, options);
+  check(foreignReport.error === "empty_sitemap" && foreign.fetchedPages.length === 0, "a child sitemap on another site is never followed");
+
   const summary = await runCrawl([shop(), shop({ id: "shop-2", domain: "drugi.example", sitemap_url: null })], fakeHttp(), memoryStore().store, options);
   check(summary.shops.length === 2 && summary.shopsWithErrors.some((s) => s.domain === "drugi.example"), "runCrawl reports shops with errors (the second has no sitemap on the fake server)");
   check(summary.added === 3 && summary.rejected >= 4, "runCrawl totals: added and rejected");
@@ -310,6 +317,8 @@ section("HTTP layer: User-Agent, 1 request per second per domain, 8 s timeout");
   http.setInterval("a.example", 3000);
   await http.get("https://a.example/3", "page");
   check(seen[3].at - seen[1].at >= 3000, "a Crawl-delay of 3 s is respected");
+  await http.get("https://www.a.example/4", "page");
+  check(seen[4].at - seen[3].at >= 3000, "www.a.example and a.example are one site: same lane, same interval");
   let blockedLocal = false;
   try {
     await http.get("http://127.0.0.1/x", "page");

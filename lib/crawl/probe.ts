@@ -8,7 +8,7 @@
  */
 import type { Http } from "./http.ts";
 import { MAX_CRAWL_DELAY_SEC, ROBOTS_ALLOW_ALL, forbidsCrawling, parseCrawlRobots, requestIntervalMs, type CrawlRobots } from "./robots.ts";
-import { detectProductPattern, filterProductUrls, orderChildSitemaps, parseSitemap } from "./sitemap.ts";
+import { detectProductPattern, filterProductUrls, isSameSite, orderChildSitemaps, parseSitemap } from "./sitemap.ts";
 import { extractProduct } from "./parse.ts";
 
 export const PROBE_SAMPLE_SIZE = 5;
@@ -83,7 +83,7 @@ export async function probeShop(shop: ProbeShop, http: Http): Promise<ProbeResul
   let listUrl = sitemapUrl;
   if (parsed.kind === "index") {
     let found = false;
-    for (const child of orderChildSitemaps(parsed.entries).slice(0, 3)) {
+    for (const child of orderChildSitemaps(parsed.entries.filter((entry) => isSameSite(entry.loc, domain))).slice(0, 3)) {
       const xml = await textOf(http, child.loc, "xml");
       const childParsed = xml ? parseSitemap(xml) : null;
       if (childParsed && childParsed.kind === "urlset" && childParsed.entries.length > 0) {
