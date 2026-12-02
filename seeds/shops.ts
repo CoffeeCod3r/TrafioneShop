@@ -10,7 +10,10 @@
  *
  * `categories` are quiz interests (ALLOWED_TAGS from lib/tags.ts). `sitemap` is optional: set it when the shop's
  * sitemap is not listed in robots.txt and not at /sitemap.xml.
- * The domains were written without network access: the first probe report is the real check, please read it.
+ * The first list (71 domains, written without network access) was probed on 2026-12-02: 17 passed. Shops that block our
+ * bot (403/429, 503), do not answer, redirect to another site or have no sitemap with product pages were removed;
+ * shops of allowed_shops that already existed and some well-known ones were added and are checked by the next probe.
+ * A shop that fails the probe stays in allowed_shops but is never crawled, so a wrong guess costs nothing.
  * Shared with Node scripts: relative imports with `.ts` extensions only.
  */
 import { isAllowedTag } from "../lib/tags.ts";
@@ -26,103 +29,85 @@ export type ShopSeed = {
 };
 
 const general = (domain: string, name: string): ShopSeed => ({ domain, name, tier: "general", categories: [] });
-const category = (domain: string, name: string, categories: string[]): ShopSeed => ({ domain, name, tier: "category", categories });
+const category = (domain: string, name: string, categories: string[], sitemap?: string): ShopSeed => ({ domain, name, tier: "category", categories, ...(sitemap ? { sitemap } : {}) });
 const niche = (domain: string, name: string, categories: string[]): ShopSeed => ({ domain, name, tier: "niche", categories });
 
 export const SHOP_SEEDS: ShopSeed[] = [
-  // --- 10 general shops ---
-  general("empik.com", "Empik"),
-  general("mediaexpert.pl", "Media Expert"),
-  general("euro.com.pl", "RTV EURO AGD"),
+  // --- general shops (probe 2026-12-02: these four answer; Empik, Media Expert, Euro RTV AGD, Komputronik, Castorama and
+  //     Leroy Merlin block our bot or have no usable sitemap and are not listed) ---
   general("x-kom.pl", "x-kom"),
   general("morele.net", "Morele.net"),
-  general("komputronik.pl", "Komputronik"),
   general("neonet.pl", "Neonet"),
-  general("castorama.pl", "Castorama"),
-  general("leroymerlin.pl", "Leroy Merlin"),
   general("ikea.com", "IKEA"),
 
   // --- kawa ---
-  category("coffeedesk.com", "CoffeeDesk", ["kawa"]),
+  category("coffeedesk.pl", "CoffeeDesk", ["kawa"]),
   category("tchibo.pl", "Tchibo", ["kawa", "dom"]),
+  category("storycoffee.pl", "Story Coffee", ["kawa"]),
+  category("konesso.pl", "Konesso", ["kawa", "herbata"]),
   // --- herbata ---
-  category("czajnikowy.pl", "Czajnikowy.pl", ["herbata"]),
-  category("herbaciarnia.pl", "Herbaciarnia", ["herbata"]),
+  category("czajnikowy.com.pl", "Czajnikowy.pl", ["herbata", "kawa"], "https://www.czajnikowy.com.pl/sitemap_index.xml"),
+  category("tea-shop.pl", "Tea Shop", ["herbata"]),
   // --- gotowanie ---
   category("tescoma.pl", "Tescoma", ["gotowanie"]),
-  category("zelmer.pl", "Zelmer", ["gotowanie", "dom"]),
-  category("kuchniaplus.pl", "Kuchnia Plus", ["gotowanie", "pieczenie"]),
-  // --- gry (planszówki, wideo) ---
+  // --- gry (planszówki, wideo, puzzle) ---
   category("rebel.pl", "Rebel.pl", ["gry", "planszówki"]),
-  category("granna.pl", "Granna", ["gry", "planszówki"]),
-  category("planszeo.pl", "Planszeo", ["gry", "planszówki"]),
-  category("cdp.pl", "CDP.pl", ["gry"]),
+  category("planszomania.pl", "Planszomania", ["gry", "planszówki"]),
+  category("trefl.com", "Trefl", ["puzzle", "gry"]),
   // --- książki ---
-  category("swiatksiazki.pl", "Świat Książki", ["książki"]),
   category("taniaksiazka.pl", "TaniaKsiążka", ["książki"]),
-  category("bonito.pl", "Bonito", ["książki"]),
   category("gandalf.com.pl", "Gandalf", ["książki", "komiksy"]),
+  category("bookbook.pl", "BookBook", ["książki"]),
+  category("matras.pl", "Matras", ["książki"]),
+  category("ksiegarnia.pwn.pl", "Księgarnia PWN", ["książki", "nauka"]),
   // --- anime / komiksy ---
   category("gildia.pl", "Gildia.pl", ["anime", "komiksy", "gry"]),
-  category("egmont.pl", "Egmont", ["anime", "komiksy", "książki"]),
   // --- technologia ---
-  category("oleole.pl", "OleOle!", ["technologia", "gadżety"]),
-  category("electro.pl", "electro.pl", ["technologia", "smart-home"]),
   category("proline.pl", "Proline", ["technologia", "fotografia"]),
-  // --- sport ---
-  category("decathlon.pl", "Decathlon", ["sport", "turystyka", "rower", "bieganie"]),
+  category("sferis.pl", "Sferis", ["technologia", "gadżety"]),
+  category("ezebra.pl", "eZebra", ["technologia", "gadżety"]),
+  category("mi-home.pl", "Mi Home", ["technologia", "smart-home"]),
+  // --- sport, góry, turystyka ---
   category("sportano.pl", "Sportano", ["sport", "fitness"]),
-  category("martes-sport.pl", "Martes Sport", ["sport", "bieganie"]),
-  category("4f.com.pl", "4F", ["sport", "moda"]),
+  category("intersport.pl", "Intersport", ["sport", "bieganie", "rower"]),
+  category("skalnik.pl", "Skalnik", ["góry", "turystyka", "kemping"]),
+  category("8a.pl", "8a.pl", ["góry", "turystyka", "sport"]),
   // --- motoryzacja ---
-  category("motointegrator.pl", "Motointegrator", ["motoryzacja"]),
-  category("norauto.pl", "Norauto", ["motoryzacja"]),
-  category("autodoc.pl", "Autodoc", ["motoryzacja"]),
+  category("inter-cars.pl", "Inter Cars", ["motoryzacja"]),
+  category("oponeo.pl", "Oponeo", ["motoryzacja"]),
   // --- wędkarstwo ---
-  category("super-wedkarz.pl", "Super Wędkarz", ["wędkarstwo"]),
-  category("wedkarski.pl", "Wędkarski.pl", ["wędkarstwo"]),
+  category("jaxon.pl", "Jaxon", ["wędkarstwo"]),
+  category("mikado.com.pl", "Mikado", ["wędkarstwo"]),
   // --- dom ---
-  category("dekoria.pl", "Dekoria", ["dom", "dekoracje"]),
-  category("homla.pl", "Homla", ["dom", "dekoracje"]),
-  category("jysk.pl", "JYSK", ["dom"]),
   category("westwing.pl", "Westwing", ["dom", "dekoracje"]),
+  category("agata.pl", "Agata", ["dom", "dekoracje"]),
+  category("homeandyou.com", "Home&You", ["dom", "dekoracje"]),
+  category("bonami.pl", "Bonami", ["dom", "dekoracje"]),
   // --- rośliny / ogród ---
-  category("swiatkwiatow.pl", "Świat Kwiatów", ["rośliny", "ogród"]),
-  category("agrosimex.pl", "Agrosimex", ["rośliny", "ogród"]),
+  category("plantico.pl", "Plantico", ["rośliny", "ogród"]),
   // --- uroda ---
-  category("notino.pl", "Notino", ["uroda", "perfumy", "pielęgnacja"]),
-  category("douglas.pl", "Douglas", ["uroda", "perfumy"]),
-  category("hebe.pl", "Hebe", ["uroda", "pielęgnacja"]),
   category("rossmann.pl", "Rossmann", ["uroda", "pielęgnacja"]),
+  category("e-glamour.pl", "e-Glamour", ["uroda", "perfumy"]),
+  category("inglot.pl", "Inglot", ["uroda"]),
+  category("iperfumy.pl", "iPerfumy", ["perfumy", "uroda"]),
   // --- zwierzęta ---
-  category("zooplus.pl", "zooplus", ["zwierzęta", "psy", "koty"]),
   category("maxizoo.pl", "Maxi Zoo", ["zwierzęta", "psy", "koty"]),
-  category("kakadu.pl", "Kakadu", ["zwierzęta", "psy", "koty"]),
+  category("zoo-karma.pl", "Zoo-Karma", ["zwierzęta", "psy", "koty"]),
   // --- rękodzieło / kreatywność ---
-  category("kreatywnie.com", "Kreatywnie", ["rękodzieło", "kreatywność", "rysowanie"]),
-  category("decoupage.pl", "Decoupage.pl", ["rękodzieło", "kreatywność"]),
-  category("pasmanteria.pl", "Pasmanteria", ["rękodzieło"]),
-  // --- muzyka ---
-  category("muzyczny.pl", "Muzyczny.pl", ["muzyka"]),
-  category("mgm.com.pl", "MGM Music", ["muzyka"]),
+  category("sklepplastyczny.pl", "Sklep Plastyczny", ["rysowanie", "kreatywność"]),
   // --- moda / biżuteria / zegarki (common gifts) ---
   category("apart.pl", "Apart", ["biżuteria", "zegarki"]),
-  category("kruk.pl", "KRUK", ["biżuteria", "zegarki", "premium"]),
-  category("eobuwie.com.pl", "eobuwie", ["moda"]),
-  // --- biuro / planowanie ---
-  category("papierniczy.pl", "Papierniczy.pl", ["biuro", "planowanie"]),
+  category("wkruk.pl", "W.KRUK", ["biżuteria", "zegarki", "premium"]),
+  category("wittchen.com", "Wittchen", ["torby", "moda", "premium"]),
+  category("modivo.pl", "Modivo", ["moda", "torby"]),
+  category("reserved.com", "Reserved", ["moda"]),
 
-  // --- 10 niche shops ---
-  niche("waneko.pl", "Waneko", ["anime", "komiksy"]),
-  niche("kotori.pl", "Kotori", ["anime", "komiksy"]),
+  // --- niche shops ---
   niche("mangastore.pl", "Manga Store", ["anime", "komiksy"]),
   niche("sklepwedkarski.pl", "Sklep Wędkarski", ["wędkarstwo"]),
-  niche("wedkarstwo.com.pl", "Wędkarstwo.com.pl", ["wędkarstwo"]),
-  niche("hobbyland.pl", "Hobbyland", ["rękodzieło", "kreatywność"]),
-  niche("gadzetomania.pl", "Gadżetomania", ["personalizacja", "humor", "gadżety"]),
-  niche("prezentmarzen.pl", "Prezent Marzeń", ["podróże", "personalizacja"]),
-  niche("mojedoniczki.pl", "Moje Doniczki", ["rośliny", "dekoracje"]),
-  niche("zoologiczny.pl", "Zoologiczny", ["zwierzęta", "psy", "koty"]),
+  niche("modelarnia.pl", "Modelarnia", ["kreatywność", "majsterkowanie"]),
+  niche("wloczkowo.pl", "Włóczkowo", ["rękodzieło", "kreatywność"]),
+  niche("wyjatkowyprezent.pl", "Wyjątkowy Prezent", ["personalizacja", "humor"]),
 ];
 
 /** The ~16 quiz interests the coverage report (npm run coverage:report) watches: each needs >= 3 shops. */
