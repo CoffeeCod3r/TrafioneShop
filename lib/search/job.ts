@@ -42,8 +42,9 @@ function appStore(): SearchStore {
   return {
     getResult: (id) => repos.results.getById(id),
     listShops: () => repos.allowedShops.listActive(),
-    async productNames(ids) {
-      return (await repos.products.getByIds(ids)).map((product) => product.name);
+    async productRefs(ids) {
+      const products = ids.length > 0 ? await repos.products.getByIds(ids) : [];
+      return products.map((product) => ({ name: product.name, urls: [product.url, product.affiliate_url].filter((url): url is string => !!url) }));
     },
     async saveProducts(rows) {
       const saved = await repos.products.saveDirect(rows);

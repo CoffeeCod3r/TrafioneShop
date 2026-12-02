@@ -24,9 +24,13 @@ about the recipient and can optionally add a photo of them.
   are inline (`price_data`), there are no Stripe Price IDs. The pack is held by a cookie / pack link, no accounts.
   Description of the search itself: The AI with web search
   looks through trusted Polish shops, checks price and availability on each product page, and returns
-  up to 10 suggestions (web_search max 10, web_fetch max 15, no repeats from the free result) plus 3
-  gift-card dedications.
-  If it finds fewer than 5 verified products, the payment is refunded automatically.
+  10 different suggestions (web_search max 6 = `PAID_SEARCH_MAX_SEARCHES`, web_fetch max 15, no repeats from the free
+  result by id, normalized URL or name) plus 3 gift-card dedications (written in the same `save_web_picks` call).
+  Missing places are topped up from the product pool (`lib/search/pool-topup.ts`: status active, checked within 7 days,
+  budget ±15 % → ±30 %, then related interests; `WebPick.source` = web | pool, data and logs only, never in the UI).
+  If the total stays below 10, a single search is refunded automatically (the found products stay visible for free
+  with a notice) and a pack search goes back into the pack (no credit used). `allowed_shops.web_search=false` keeps a
+  shop that blocks fetches (empik.com) out of the AI search while its links still work.
 
 - `PAYMENTS_ENABLED` (default false): when false, paid offers are replaced by "Więcej propozycji z całego
   internetu – już wkrótce" and `/api/checkout` returns 403. An admin logged in at /admin can still pay (for tests).

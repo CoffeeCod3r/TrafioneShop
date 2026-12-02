@@ -68,11 +68,14 @@ function createStore(db: any): SearchStore {
       check("Loading shops", error);
       return data ?? [];
     },
-    async productNames(ids) {
+    async productRefs(ids) {
       if (ids.length === 0) return [];
-      const { data, error } = await db.from("products").select("name").in("id", ids);
+      const { data, error } = await db.from("products").select("name, url, affiliate_url").in("id", ids);
       check("Loading products", error);
-      return (data ?? []).map((row: { name: string }) => row.name);
+      return (data ?? []).map((row: { name: string; url: string | null; affiliate_url: string | null }) => ({
+        name: row.name,
+        urls: [row.url, row.affiliate_url].filter((url): url is string => !!url),
+      }));
     },
     async saveProducts(rows) {
       if (rows.length === 0) return [];

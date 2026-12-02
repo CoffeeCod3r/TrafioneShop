@@ -31,13 +31,17 @@ export const webPickSchema = z.object({
   checkedAt: z.string(),
   /** Gift category (icon on the card). Optional: picks saved before categories existed have none. */
   category: z.string().max(40).nullish(),
-  /** "pool" = topped up from our checked product pool (not found by the web search). Absent = web search. */
-  source: z.enum(["pool"]).optional(),
+  /**
+   * Where the product came from: "web" = found and checked by the web search, "pool" = topped up from our checked
+   * product pool. Absent on picks saved before this field existed. For data and logs only, never shown to users.
+   */
+  source: z.enum(["web", "pool"]).optional(),
 });
 export type WebPick = z.infer<typeof webPickSchema>;
 
 export const dedicationsSchema = z.array(z.string().trim().min(5).max(300)).length(3);
 export type Dedications = z.infer<typeof dedicationsSchema>;
 
-export const MIN_VERIFIED_WEB_PICKS = 5;
+/** The paid search promises 10 products: with fewer the customer is refunded (or the pack credit comes back). */
+export const MIN_VERIFIED_WEB_PICKS = 10;
 export const MAX_WEB_PICKS = 10;

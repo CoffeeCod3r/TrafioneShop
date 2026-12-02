@@ -32,8 +32,9 @@ async function refund(purchase: PurchaseRow, reason: string): Promise<void> {
       idempotencyKey: `refund-${purchase.id}`,
     });
     await repos.purchases.update(purchase.id, { status: "refunded" });
-    // Free results stay untouched; only the paid part is marked as refunded.
-    if (purchase.result_id) await repos.results.update(purchase.result_id, { paid_status: "refunded", web_picks: null });
+    // Free results stay untouched; only the paid part is marked as refunded. The products the search did find stay
+    // in web_picks: the result page shows them for free next to the refund notice.
+    if (purchase.result_id) await repos.results.update(purchase.result_id, { paid_status: "refunded" });
     logEvent("paid.refunded", { reason, refundId });
   } catch (error) {
     // Needs manual attention: the customer paid and did not get results.

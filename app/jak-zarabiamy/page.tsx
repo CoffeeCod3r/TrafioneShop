@@ -53,7 +53,7 @@ export default function HowWeEarnPage() {
         </p>
         <ul>
           <li>Wynik darmowy zostaje darmowy i nie jest ograniczany po to, żeby skłonić do zakupu.</li>
-          <li>Jeśli przy pojedynczym wyszukiwaniu nie znajdziemy co najmniej 5 sprawdzonych produktów, zwracamy pieniądze automatycznie.</li>
+          <li>Jeśli znajdziemy mniej niż 10 sprawdzonych propozycji, przy pojedynczym wyszukiwaniu zwracamy pieniądze automatycznie (a przy pakiecie wyszukiwanie wraca do pakietu), a znalezione propozycje zostają do obejrzenia za darmo.</li>
           <li>
             {paymentsOpen
               ? "Szczegóły i warunki są w regulaminie."

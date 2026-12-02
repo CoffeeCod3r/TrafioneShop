@@ -100,6 +100,8 @@ export type WebSearchOutput = {
   fetchedPages: FetchedPage[];
   /** Free search only: the model's 2–3 sentence explanation of the best pick. */
   summary: string | null;
+  /** Paid search only: the 3 gift-card dedications written in the same save call (null when missing or invalid). */
+  dedications?: Dedications | null;
   usage: UsageEntry[];
   /** Why the last request stopped ("end_turn", "max_tokens", "pause_turn", ...): diagnostics only. */
   stopReason?: string | null;
@@ -147,7 +149,8 @@ export type DirectProductRow = {
 export type SearchStore = {
   getResult(id: string): Promise<ResultRow | null>;
   listShops(): Promise<AllowedShopRow[]>;
-  productNames(ids: string[]): Promise<string[]>;
+  /** Names and links (plain and outbound) of products by id: the free picks the paid search must not repeat. */
+  productRefs(ids: string[]): Promise<{ name: string; urls: string[] }[]>;
   saveProducts(rows: DirectProductRow[]): Promise<{ id: string; external_id: string }[]>;
   updateResult(id: string, patch: Partial<ResultRow>): Promise<void>;
   recordUsage(entries: UsageEntry[], resultId: string): Promise<void>;
@@ -165,7 +168,7 @@ export type SearchOutcome =
 /** Limits per kind. The paid ones can be overridden by the job (env PAID_SEARCH_MAX_*). */
 export const SEARCH_LIMITS = {
   free: { count: 5, minVerified: 5, maxSearches: 4, maxFetches: 6, maxTokens: 2500, secondAttemptDeadlineMs: 70_000 },
-  paid: { count: 10, minVerified: MIN_VERIFIED_WEB_PICKS, maxSearches: 10, maxFetches: 15, maxTokens: 4500, secondAttemptDeadlineMs: 150_000 },
+  paid: { count: 10, minVerified: MIN_VERIFIED_WEB_PICKS, maxSearches: 6, maxFetches: 15, maxTokens: 4500, secondAttemptDeadlineMs: 150_000 },
 } as const;
 
 export const FALLBACK_DEDICATIONS: Dedications = [
@@ -254,6 +257,8 @@ export function verifyWebPicks(
     fetchedPages: FetchedPage[];
     budget: number | null;
     freeProductNames: string[];
+    /** Normalized links of the free picks (plain and outbound): a product is the same when its URL matches. */
+    freeProductUrls?: ReadonlySet<string>;
     already?: WebPick[];
     /** MOCK_MODE only: accept "/demo-produkt/..." links. */
     allowDemoLinks?: boolean;
@@ -320,7 +325,7 @@ export function verifyWebPicks(
       reject("over_budget");
       continue;
     }
-    if (context.freeProductNames.some((name) => isSameProduct(name, pick.name))) {
+    if (context.freeProductUrls?.has(key) || context.freeProductNames.some((name) => isSameProduct(name, pick.name))) {
       reject("same_as_free");
       continue;
     }
@@ -343,6 +348,7 @@ export function verifyWebPicks(
       reason: pick.reason.slice(0, 200),
       checkedAt: fetched.get(key) ?? (context.now ?? new Date()).toISOString(),
       category,
+      source: "web",
     });
   }
   return accepted;
@@ -387,7 +393,11 @@ function addMessageUsage(entry: UsageEntry, usage: Anthropic.Usage): void {
 /** Server tools make single requests slow; this overrides the client's default timeout. */
 const REQUEST_TIMEOUT_MS = 120_000;
 
-const savePicksSchema = z.object({ picks: z.array(z.unknown()).max(20), summary: z.string().optional() });
+const savePicksSchema = z.object({
+  picks: z.array(z.unknown()).max(20),
+  summary: z.string().optional(),
+  dedications: z.array(z.unknown()).optional(),
+});
 
 function label<V>(options: readonly { value: V; label: string }[], value: V): string {
   return options.find((option) => option.value === value)?.label ?? String(value);
@@ -543,7 +553,7 @@ export async function searchWebWithClaude(
       // Keep fetch result blocks in the response: they are our proof that a page was opened.
       response_inclusion: "full",
     },
-    buildSaveWebPicksTool(input.count, !paid),
+    buildSaveWebPicksTool(input.count, !paid, paid),
   ];
   const system = buildWebSearchSystemPrompt({
     count: input.count,
@@ -562,6 +572,7 @@ export async function searchWebWithClaude(
   const usage: UsageEntry = { step, model, inputTokens: 0, outputTokens: 0, webSearches: 0, webFetches: 0, costUsd: 0 };
   let picks: RawWebPick[] = [];
   let summary: string | null = null;
+  let dedications: Dedications | null = null;
   let stopReason: string | null = null;
 
   for (let request = 0; request <= MAX_CONTINUATIONS; request++) {
@@ -596,7 +607,7 @@ export async function searchWebWithClaude(
     );
     const parsed = savePicksSchema.safeParse(save?.input);
     if (parsed.success) {
-      ({ picks, summary } = readPicks(parsed.data, paid));
+      ({ picks, summary, dedications } = readPicks(parsed.data, paid));
     } else if (fetchedPages.length > 0) {
       // The answer ended without a valid save (out of fetches or cut by max_tokens after long page contents),
       // although pages WERE opened: one more request makes the model save what it opened. No new searches or
@@ -627,7 +638,7 @@ export async function searchWebWithClaude(
         );
         const forcedParsed = savePicksSchema.safeParse(forcedSave?.input);
         if (forcedParsed.success) {
-          ({ picks, summary } = readPicks(forcedParsed.data, paid));
+          ({ picks, summary, dedications } = readPicks(forcedParsed.data, paid));
           break;
         }
       }
@@ -635,16 +646,24 @@ export async function searchWebWithClaude(
     break;
   }
 
-  return { picks, fetchedPages, summary, usage: [usage], stopReason, diagnostics };
+  return { picks, fetchedPages, summary, dedications, usage: [usage], stopReason, diagnostics };
 }
 
-function readPicks(data: { picks: unknown[]; summary?: string | null }, paid: boolean): { picks: RawWebPick[]; summary: string | null } {
+function readPicks(
+  data: { picks: unknown[]; summary?: string | null; dedications?: unknown[] },
+  paid: boolean,
+): { picks: RawWebPick[]; summary: string | null; dedications: Dedications | null } {
   const picks = data.picks.flatMap((item) => {
     const pick = rawWebPickSchema.safeParse(item);
     return pick.success ? [pick.data] : [];
   });
   const text = data.summary?.trim();
-  return { picks, summary: !paid && text && text.length >= 20 ? text.slice(0, 500) : null };
+  const dedications = paid ? dedicationsSchema.safeParse(data.dedications) : null;
+  return {
+    picks,
+    summary: !paid && text && text.length >= 20 ? text.slice(0, 500) : null,
+    dedications: dedications?.success ? dedications.data : null,
+  };
 }
 
 const dedicationsOutputSchema = z.object({ dedications: dedicationsSchema });
@@ -740,10 +759,12 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
       tags: result.tags.filter(isAllowedTag),
       avoid: result.avoid.filter(isAllowedTag),
     };
-    const [shops, freeProductNames] = await Promise.all([
+    const [shops, freeRefs] = await Promise.all([
       store.listShops(),
-      paid ? store.productNames(result.product_ids) : Promise.resolve([] as string[]),
+      paid ? store.productRefs(result.product_ids) : Promise.resolve([] as { name: string; urls: string[] }[]),
     ]);
+    const freeProductNames = freeRefs.map((ref) => ref.name);
+    const freeProductUrls = new Set(freeRefs.flatMap((ref) => ref.urls).flatMap((url) => normalizeUrl(url) ?? []));
     const input: WebSearchInput = {
       kind: job.kind,
       answers: answers.data,
@@ -758,6 +779,7 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
 
     let verified: WebPick[] = [];
     let summary: string | null = null;
+    let dedications: Dedications | null = null;
     // Diagnostics for the log (counts and codes only, no personal data, no photo).
     const rejected: string[] = [];
     const failedCodes: string[] = [];
@@ -771,14 +793,25 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
       attempts = attempt;
       const attemptStarted = Date.now();
       try {
-        const output = await ai.webSearch(input);
+        // The second attempt only looks for what is still missing and is told what it already has.
+        const attemptInput: WebSearchInput =
+          attempt === 1
+            ? input
+            : {
+                ...input,
+                count: Math.max(1, job.count - verified.length),
+                freeProductNames: [...freeProductNames, ...verified.map((pick) => pick.title)],
+              };
+        const output = await ai.webSearch(attemptInput);
         usage.push(...output.usage);
+        dedications ??= output.dedications ?? null;
         const attemptRejected: string[] = [];
         const found = verifyWebPicks(output.picks, {
           shops,
           fetchedPages: output.fetchedPages,
           budget: result.budget_pln,
           freeProductNames,
+          freeProductUrls,
           already: verified,
           allowDemoLinks: deps.allowDemoLinks,
           onReject: (reason) => attemptRejected.push(reason),
@@ -851,8 +884,14 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
       }
       if (paid && picks.length > 0) {
         // Keep what WAS verified (the result stays "searching"): the app's failure handler tops it up from the
-        // product pool, or refunds and clears it. Never shown before paid_status is "ready".
-        await store.updateResult(job.resultId, { web_picks: picks as unknown as Json });
+        // product pool, then either finishes the result or refunds and keeps the products visible. The dedications
+        // written in the same save call are kept too (the customer is promised 3 whatever the product count).
+        await store.updateResult(job.resultId, {
+          web_picks: picks as unknown as Json,
+          ...(dedications ? { dedications } : {}),
+        });
+      } else if (paid && dedications) {
+        await store.updateResult(job.resultId, { dedications });
       }
       await store.recordUsage(usage, job.resultId);
       log("search.too_few", {
@@ -874,15 +913,18 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
     }
 
     if (paid) {
-      let dedications = FALLBACK_DEDICATIONS;
-      try {
-        const output = await ai.writeDedications(answers.data, profile);
-        usage.push(...output.usage);
-        dedications = output.dedications;
-      } catch {
-        log("search.dedications_failed", {});
+      // Normally written in the save call itself; a separate request only when the model left them out.
+      let finalDedications: Dedications = dedications ?? FALLBACK_DEDICATIONS;
+      if (!dedications) {
+        try {
+          const output = await ai.writeDedications(answers.data, profile);
+          usage.push(...output.usage);
+          finalDedications = output.dedications;
+        } catch {
+          log("search.dedications_failed", {});
+        }
       }
-      await store.updateResult(job.resultId, { paid_status: "ready", web_picks: picks as unknown as Json, dedications });
+      await store.updateResult(job.resultId, { paid_status: "ready", web_picks: picks as unknown as Json, dedications: finalDedications });
     } else {
       await store.updateResult(job.resultId, {
         product_ids: ids,
