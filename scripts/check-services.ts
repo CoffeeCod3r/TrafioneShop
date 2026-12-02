@@ -108,7 +108,7 @@ const ENV_RULES: EnvRule[] = [
   { name: "NEXT_PUBLIC_SUPABASE_ANON_KEY", hint: "Supabase → Project Settings → API Keys → klucz publishable (anon)", valid: minLength(1) },
   { name: "SUPABASE_SERVICE_ROLE_KEY", hint: "Supabase → Project Settings → API Keys → klucz secret (service_role)", valid: minLength(1) },
   { name: "ANTHROPIC_API_KEY", hint: "console.anthropic.com → API Keys (zaczyna się od sk-ant-)", valid: (v) => startsWith("sk-ant-")(v) && v.length > 12 },
-  { name: "STRIPE_SECRET_KEY", hint: "Stripe Dashboard → Developers → API keys (w trybie testowym sk_test_…)", valid: (v) => /^sk_(test|live)_.{8,}/.test(v) },
+  { name: "STRIPE_SECRET_KEY", hint: "Stripe Dashboard → Developers → API keys (w trybie testowym sk_test_…)", valid: (v) => /^(sk|rk)_(test|live)_[A-Za-z0-9]{8,}$/.test(v) },
   { name: "STRIPE_WEBHOOK_SECRET", hint: "Stripe → Developers → Webhooks → signing secret albo `stripe listen` (whsec_…)", valid: (v) => startsWith("whsec_")(v) && v.length > 10 },
   { name: "NEXT_PUBLIC_TURNSTILE_SITE_KEY", hint: "Cloudflare → Turnstile → site key (klucz testowy: 1x00000000000000000000AA)", valid: minLength(1) },
   { name: "TURNSTILE_SECRET_KEY", hint: "Cloudflare → Turnstile → secret key", valid: minLength(1) },
@@ -330,10 +330,10 @@ async function checkStripe() {
 
   await check("Stripe: klucz w trybie testowym", () => {
     need(["STRIPE_SECRET_KEY"], "klucz Stripe");
-    if (key.startsWith("sk_test_")) return "sk_test_… (tryb testowy)";
+    if (/^(sk|rk)_test_/.test(key)) return "klucz testowy (_test_)";
     throw new CheckError(
-      "to klucz PRODUKCYJNY (sk_live_…)",
-      "W .env.local używaj klucza testowego (sk_test_…); klucze live trzymaj tylko w zmiennych produkcyjnych Vercel. Jeśli klucz live trafił kiedykolwiek do repozytorium lub gdzieś go wklejono, zrotuj go w Dashboardzie.",
+      "to klucz PRODUKCYJNY (_live_)",
+      "W .env.local używaj klucza testowego (sk_test_… lub rk_test_…); klucze live trzymaj tylko w zmiennych produkcyjnych (Netlify, kontekst Production). Jeśli klucz live trafił kiedykolwiek do repozytorium lub gdzieś go wklejono, zrotuj go w Dashboardzie.",
     );
   });
 

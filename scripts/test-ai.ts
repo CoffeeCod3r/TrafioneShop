@@ -79,7 +79,7 @@ function preflight(): string[] {
   ];
   for (const name of need) if (!process.env[name]) problems.push(`brak zmiennej ${name}`);
   if (process.env.MOCK_MODE !== "false") problems.push("MOCK_MODE musi być false");
-  if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.startsWith("sk_test_")) problems.push("STRIPE_SECRET_KEY musi być kluczem TESTOWYM (sk_test_...)");
+  if (process.env.STRIPE_SECRET_KEY && !/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY)) problems.push("STRIPE_SECRET_KEY musi być kluczem TESTOWYM (sk_test_... lub rk_test_...)");
   if (process.env.PAYMENTS_ENABLED !== "true") problems.push("PAYMENTS_ENABLED musi być true (tylko w .env.test-ai)");
   if ((process.env.SOURCE_MODE ?? "web") !== "web") problems.push("SOURCE_MODE musi być web");
   if (process.env.TURNSTILE_SECRET_KEY && !process.env.TURNSTILE_SECRET_KEY.startsWith("1x0000000000000000000000000000000AA"))
