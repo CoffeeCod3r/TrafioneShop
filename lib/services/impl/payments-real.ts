@@ -14,7 +14,7 @@ function getStripe(): Stripe {
     // Live keys belong only to the production deployment (Netlify CONTEXT=production). Deploy Previews, branch
     // deploys and local runs must use test keys, so a test never charges a real card.
     if (/^[sr]k_live_/.test(key) && !isProductionDeploy()) {
-      throw new Error("A live Stripe key is configured outside the production deployment: use a test key here");
+      throw Object.assign(new Error("A live Stripe key is configured outside the production deployment"), { code: "live_key_not_production" });
     }
     stripe = new Stripe(key, { maxNetworkRetries: 2 });
   }

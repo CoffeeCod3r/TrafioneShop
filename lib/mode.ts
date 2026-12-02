@@ -48,7 +48,12 @@ export const MOCK_MODE_IN_PRODUCTION_ERROR =
 
 /** Production deployment on Vercel or Netlify. Same rule is inlined in next.config.ts. */
 export function isProductionDeploy(): boolean {
-  return process.env.VERCEL_ENV === "production" || process.env.CONTEXT === "production";
+  // DEPLOY_IS_PRODUCTION is baked in by next.config.ts at build time: Netlify's CONTEXT is not set in the runtime.
+  return (
+    process.env.VERCEL_ENV === "production" ||
+    process.env.CONTEXT === "production" ||
+    process.env.DEPLOY_IS_PRODUCTION === "1"
+  );
 }
 
 /** Throws when demo mode would run on the production deployment. */

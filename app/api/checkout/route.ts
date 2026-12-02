@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     // is http://localhost:3000, which would send a paying customer to a dead page. No trailing slash.
     const siteUrl = getEnv().NEXT_PUBLIC_SITE_URL.replace(/\/+$/, "");
     if (isProductionDeploy() && (!siteUrl.startsWith("https://") || /^https:\/\/(localhost|127\.|\[::1\])/.test(siteUrl))) {
-      throw new Error("NEXT_PUBLIC_SITE_URL must be the public https address on the production deployment");
+      throw Object.assign(new Error("NEXT_PUBLIC_SITE_URL must be the public https address on the production deployment"), { code: "site_url_invalid" });
     }
     const { url } = await getPayments().createCheckout({
       resultId,

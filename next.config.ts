@@ -62,6 +62,9 @@ const noIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Netlify's CONTEXT exists at BUILD time only (not in the function runtime), so the production flag is baked in
+  // here and read by lib/mode.ts (isProductionDeploy).
+  env: { DEPLOY_IS_PRODUCTION: productionDeploy ? "1" : "0" },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
