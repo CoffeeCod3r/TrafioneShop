@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { getEnv } from "@/lib/env";
-import { describeError, logEvent } from "@/lib/log";
+import { describeErrorDetails, logEvent } from "@/lib/log";
 import { isProductionDeploy } from "@/lib/mode";
 import { OFFERS } from "@/lib/offers";
 import { getOffersQuote } from "@/lib/offers-server";
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     });
     return Response.json({ url });
   } catch (error) {
-    logEvent("checkout.failed", describeError(error));
+    logEvent("checkout.failed", describeErrorDetails(error));
     return Response.json({ error: "Nie udało się rozpocząć płatności. Spróbuj ponownie." }, { status: 500 });
   }
 }
