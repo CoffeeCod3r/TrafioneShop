@@ -7,6 +7,7 @@ export {};
 const { tagsFromCategoryPath, splitCategoryPath } = await import("../lib/catalog/category-map.ts");
 const { tagsFromName } = await import("../lib/catalog/name-keywords.ts");
 const { tagCrawledProduct, buildTagReport, illustrationCategory } = await import("../lib/catalog/tag-rules.ts");
+const { computeCoverageMatrix, proposeShops, formatCoverageReport, COVERAGE_MIN_CELL } = await import("../lib/catalog/coverage.ts");
 type Source = import("../lib/services/db.ts").RuleTagSource;
 
 let failures = 0;
@@ -101,6 +102,34 @@ section("Tag report");
   const report = buildTagReport(results);
   check(report.total === 4 && report.tagged === 1 && report.pending === 3, "1 tagged, 3 pending");
   check(report.topUnassigned[0].category === "Łączniki" && report.topUnassigned[0].count === 2, "the most frequent unassigned category comes first");
+}
+
+section("Coverage: interest x budget x recipient");
+{
+  type Row = import("../lib/services/db.ts").CoverageProductRow;
+  const now = Date.UTC(2026, 11, 3);
+  const row = (index: number, shop: string, tags: string[], price: number, recipients: string[] = [], daysOld = 1, status = "active"): Row => ({
+    id: String(index), price_pln: price, tags, recipients, merchant: shop, shop_domain: `${shop}.pl`, status: status as Row["status"], network: "direct",
+    category: "hobby", last_check_at: new Date(now - daysOld * 86_400_000).toISOString(),
+  });
+  const products: Row[] = [];
+  for (let i = 0; i < 10; i++) products.push(row(i, `a${i % 3}`, ["kawa"], 30 + i));
+  for (let i = 0; i < 4; i++) products.push(row(100 + i, "zywa", ["anime"], 60));
+  products.push(row(200, "stary", ["kawa"], 30, [], 10));
+  products.push(row(201, "zepsuty", ["kawa"], 30, [], 1, "broken"));
+  const report = computeCoverageMatrix(products, ["kawa", "anime", "wędkarstwo"], now);
+  const kawa = report.perInterest.find((r) => r.interest === "kawa")!;
+  const anime = report.perInterest.find((r) => r.interest === "anime")!;
+  check(kawa.shops.length === 3 && kawa.enoughShops, "kawa: 3 shops (the old and the broken product do not count)");
+  check(report.cells.find((c) => c.interest === "kawa" && c.band === "do 50" && c.recipient === "dad")?.products === 10, "kawa, do 50, dad: 10 products (an empty recipient list fits everyone)");
+  check(kawa.unhealthyCells === 14, "kawa: only the 'do 50' cells are healthy (>= 8): 14 weak cells of 21");
+  check(report.cells.find((c) => c.interest === "anime" && c.band === "50-100" && c.recipient === "mom")?.products === 4 && !anime.enoughShops, "anime: 4 products in a cell is below 8, 1 shop is below 3");
+  check(report.uncoveredInterests.includes("anime") && report.uncoveredInterests.includes("wędkarstwo") && !report.uncoveredInterests.includes("kawa"), "uncovered: anime and wędkarstwo");
+  check(!report.totalOk && report.totalActive === 14, "total: 14 active products, below the 1500 target");
+  const proposals = proposeShops(report, { anime: [{ domain: "a.pl", name: "A" }, { domain: "zywa.pl", name: "Known" }, { domain: "b.pl", name: "B" }], wędkarstwo: [{ domain: "w.pl", name: "W" }] }, new Set(["zywa.pl"]));
+  check(proposals.some((p) => p.domain === "a.pl") && !proposals.some((p) => p.domain === "zywa.pl") && proposals.some((p) => p.domain === "w.pl"), "proposals skip shops we already have");
+  const text = formatCoverageReport(report, proposals);
+  check(text.includes("Propozycje sklepów") && text.includes("nic nie dopisano samo") && COVERAGE_MIN_CELL === 8, "the report only proposes");
 }
 
 console.log(failures === 0 ? "\nAll rule tests passed." : `\n${failures} rule test(s) FAILED.`);

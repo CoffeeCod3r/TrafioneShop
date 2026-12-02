@@ -37,7 +37,8 @@
     "catalog:crawl": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/catalog-crawl.ts",
     "test:crawl": "node --experimental-strip-types --no-warnings scripts/test-crawl.ts",
     "catalog:tag:rules": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/catalog-tag-rules.ts",
-    "test:rules": "node --experimental-strip-types --no-warnings scripts/test-catalog-rules.ts"
+    "test:rules": "node --experimental-strip-types --no-warnings scripts/test-catalog-rules.ts",
+    "coverage:report": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/coverage-report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
