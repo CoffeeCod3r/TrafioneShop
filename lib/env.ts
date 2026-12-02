@@ -59,7 +59,8 @@ const serviceSchema = z.object({
 
   ANTHROPIC_API_KEY: z.string().startsWith("sk-ant-"),
 
-  STRIPE_SECRET_KEY: z.string().regex(/^sk_(test|live)_/, "Expected a Stripe secret key"),
+  // Standard (sk_) or restricted (rk_) secret key; test or live is told by "_test_" / "_live_".
+  STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(live|test)_[A-Za-z0-9]+$/, "Expected a Stripe secret key"),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
 
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1),
