@@ -28,7 +28,7 @@ const { appendStepSummary, formatCrawlSummary } = await import("../lib/crawl/sum
 const { getRepos } = await import("../lib/services/db.ts");
 type FetchLike = import("../lib/crawl/http.ts").FetchLike;
 
-const perShop = Math.floor(positive(flagValue("--limit") ?? process.env.LIMIT ?? process.env.CRAWL_PER_SHOP, DEFAULT_CRAWL_PER_SHOP));
+const perShop = Math.floor(positive(flagValue("--limit") || process.env.LIMIT || process.env.CRAWL_PER_SHOP, DEFAULT_CRAWL_PER_SHOP));
 const maxMinutes = positive(process.env.CRAWL_MAX_MINUTES, 15);
 const repos = getRepos();
 const shops = (await repos.crawl.listShops()).filter((shop) => shop.crawl_ok && shop.sitemap_url && (!only || shop.domain === only));

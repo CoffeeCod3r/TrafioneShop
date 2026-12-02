@@ -8,9 +8,9 @@
 # Run by hand from the Actions tab or the GitHub mobile app (workflow_dispatch), with "dry run" to only preview.
 name: Nightly catalog
 
+# NOTE: the daily schedule was removed: the catalog is now built WITHOUT AI by the workflow "Katalog" (catalog.yml).
+# This workflow stays for manual runs of the old AI top-up (it needs ANTHROPIC_API_KEY).
 on:
-  schedule:
-    - cron: "0 2 * * *" # 02:00 UTC = 03:00 in Poland in winter, 04:00 in summer
   workflow_dispatch:
     inputs:
       dry_run:
@@ -49,8 +49,8 @@ jobs:
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           NIGHTLY_AI_BUDGET_USD: ${{ vars.NIGHTLY_AI_BUDGET_USD || '0.30' }}
           CATALOG_AI_PROVIDER: anthropic
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
-          STEPS: ${{ github.event_name == 'workflow_dispatch' && inputs.steps || 'verify,build,tag,warm' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          STEPS: ${{ inputs.steps }}
           # The script writes to the real database; MOCK_MODE only affects the app, not this job.
           MOCK_MODE: "true"
           REAL_DB: "true"
