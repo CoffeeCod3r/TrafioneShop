@@ -95,6 +95,80 @@ export function mergeRecTags(...sets: RecTags[]): RecTags {
   };
 }
 
+/**
+ * Interests that sit next to each other (a fallback of the free results when too few products match: "kawa" -> "herbata").
+ * Never used for the first levels of the ranking, only to keep the list at 5 products.
+ */
+export const RELATED_INTERESTS: Partial<Record<Interest, Interest[]>> = {
+  kawa: ["herbata", "gotowanie", "słodycze"],
+  herbata: ["kawa", "słodycze", "relaks"],
+  gotowanie: ["pieczenie", "kawa", "dom"],
+  pieczenie: ["gotowanie", "słodycze"],
+  wino: ["gotowanie", "piwo", "słodycze"],
+  piwo: ["wino", "gotowanie"],
+  słodycze: ["pieczenie", "kawa", "herbata"],
+  gry: ["planszówki", "puzzle", "technologia", "anime"],
+  planszówki: ["gry", "puzzle"],
+  puzzle: ["planszówki", "gry", "kreatywność"],
+  książki: ["komiksy", "nauka", "filmy"],
+  komiksy: ["książki", "anime"],
+  anime: ["komiksy", "gry", "gadżety"],
+  filmy: ["książki", "muzyka"],
+  muzyka: ["filmy", "gadżety"],
+  technologia: ["gadżety", "gry", "smart-home"],
+  gadżety: ["technologia", "humor"],
+  fotografia: ["podróże", "technologia"],
+  "smart-home": ["technologia", "dom"],
+  sport: ["fitness", "bieganie", "rower", "góry"],
+  bieganie: ["sport", "fitness"],
+  rower: ["sport", "turystyka"],
+  fitness: ["sport", "joga", "bieganie"],
+  joga: ["relaks", "fitness"],
+  góry: ["turystyka", "kemping", "sport"],
+  turystyka: ["góry", "kemping", "podróże"],
+  kemping: ["turystyka", "góry"],
+  wędkarstwo: ["kemping", "turystyka", "góry"],
+  podróże: ["turystyka", "fotografia"],
+  dom: ["dekoracje", "relaks", "gotowanie"],
+  dekoracje: ["dom", "rośliny", "świece"],
+  ogród: ["rośliny", "majsterkowanie"],
+  rośliny: ["ogród", "dekoracje"],
+  majsterkowanie: ["narzędzia", "motoryzacja"],
+  narzędzia: ["majsterkowanie", "motoryzacja"],
+  motoryzacja: ["narzędzia", "technologia", "majsterkowanie"],
+  uroda: ["pielęgnacja", "perfumy"],
+  pielęgnacja: ["uroda", "spa"],
+  perfumy: ["uroda", "biżuteria"],
+  moda: ["biżuteria", "torby"],
+  biżuteria: ["moda", "zegarki"],
+  zegarki: ["biżuteria", "moda"],
+  torby: ["moda", "podróże"],
+  relaks: ["spa", "świece", "joga"],
+  świece: ["relaks", "dom", "spa"],
+  spa: ["relaks", "pielęgnacja"],
+  zwierzęta: ["psy", "koty"],
+  psy: ["zwierzęta"],
+  koty: ["zwierzęta"],
+  nauka: ["książki", "kreatywność"],
+  kreatywność: ["rysowanie", "rękodzieło"],
+  rysowanie: ["kreatywność", "rękodzieło"],
+  rękodzieło: ["kreatywność", "rysowanie"],
+  biuro: ["planowanie"],
+  planowanie: ["biuro"],
+  humor: ["gadżety"],
+};
+
+/** Related interests of the given ones, without the interests themselves and without `exclude`. */
+export function relatedOf(interests: readonly Interest[], exclude: readonly Interest[] = []): Interest[] {
+  const out: Interest[] = [];
+  for (const interest of interests) {
+    for (const other of RELATED_INTERESTS[interest] ?? []) {
+      if (!interests.includes(other) && !exclude.includes(other) && !out.includes(other)) out.push(other);
+    }
+  }
+  return out;
+}
+
 /** "Why it fits" phrases (third person, after "Bo …"). Interests without an entry use the generic form. */
 export const INTEREST_PHRASES: Partial<Record<Interest, string>> = {
   kawa: "lubi dobrą kawę",

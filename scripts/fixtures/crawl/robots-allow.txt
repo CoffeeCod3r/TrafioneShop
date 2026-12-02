@@ -1,0 +1,12 @@
+# Example shop
+User-agent: *
+Disallow: /koszyk
+Disallow: /*?sort=
+Allow: /koszyk/pomoc
+Crawl-delay: 2
+
+User-agent: BadBot
+Disallow: /
+
+Sitemap: https://sklep-kawowy.example/sitemap_index.xml
+Sitemap: https://sklep-kawowy.example/sitemap-extra.xml

@@ -8,6 +8,8 @@ import type { PoolCoverageRow as PoolCoverageRowType } from "../catalog-build/co
 import type {
   AiUsageRow,
   AllowedShopRow,
+  CatalogRunRow,
+  ShopTier,
   CatalogCheckRunRow,
   ClickRow,
   GuideProductRow,
@@ -22,6 +24,7 @@ import type {
   Update,
   WarmResultRow,
 } from "../db.ts";
+import type { CrawledProduct, KnownProducts } from "../crawl/run.ts";
 import type { ProductUpsert } from "../feeds/normalize.ts";
 import type { DirectProductRow } from "../search/core.ts";
 import { isRealService } from "../mode.ts";
@@ -49,6 +52,12 @@ export type ProductCandidateQuery = {
 export type RecommendPoolQuery = {
   minPrice: number;
   maxPrice: number;
+  /** Products with one of these tags come first, so a large pool does not push the wanted interests out of the limit. */
+  tags?: readonly string[];
+  /** Quiz recipient: the pool also counts clicks of results for this recipient (bestsellers fallback). */
+  recipient?: string;
+  /** Only products whose page was checked within this many days (the paid search: 3). */
+  freshWithinDays?: number;
   /** Affiliate network hosts allowed besides allowed_shops (lib/outbound.ts affiliateNetworkDomains()). */
   networkDomains: readonly string[];
   limit: number;
@@ -255,6 +264,72 @@ export type CatalogRepo = {
   listWarmResults(): Promise<WarmResultRow[]>;
 };
 
+
+/** A shop from seeds/shops.ts. */
+export type ShopSeedInput = { domain: string; name: string; tier: ShopTier; categories: string[]; sitemap?: string };
+
+/** What `npm run shops:probe` learned about a shop. */
+export type ShopProbePatch = {
+  crawl_ok: boolean;
+  crawl_rate: number;
+  has_jsonld: boolean;
+  sitemap_url: string | null;
+  product_url_pattern: string | null;
+  probe_note: string;
+  last_probe_at: string;
+  /** A shop that cannot be crawled is not offered either: only probe-approved seed shops become active. */
+  active?: boolean;
+  /** Set when the sitemap changed: the crawl starts from the beginning. */
+  crawl_cursor?: null;
+};
+
+/** A crawled product waiting for tags (rule tagging, lib/catalog/tag-rules.ts). */
+export type RuleTagSource = Pick<
+  ProductRow,
+  "id" | "name" | "description" | "category" | "price_pln" | "merchant" | "tags" | "recipients" | "status" | "tagged_at"
+> & { crawl_category: string | null; shop_domain: string | null };
+
+export type RuleTagPatch = {
+  id: string;
+  tags: string[];
+  recipients: string[];
+  category: string | null;
+  rec_tags: Json;
+  age_min: number | null;
+  age_max: number | null;
+  gender: "any" | "f" | "m";
+  /** active when at least one interest tag was found, pending when none. */
+  status: "active" | "pending";
+  tagged_at: string;
+};
+
+/** What coverage:report needs of a product. */
+export type CoverageProductRow = Pick<
+  ProductRow,
+  "id" | "price_pln" | "tags" | "recipients" | "merchant" | "status" | "network" | "category" | "last_check_at"
+> & { shop_domain: string | null };
+
+/** The crawl-based catalog (lib/crawl, lib/catalog): shop list, probe, crawl, rule tagging, coverage, run log. */
+export type CrawlRepo = {
+  /** Copies seeds/shops.ts into allowed_shops: new shops start inactive until a probe approves them; known ones keep their state. */
+  syncShopSeeds(seeds: ShopSeedInput[]): Promise<{ inserted: number; updated: number }>;
+  /** Every shop (also inactive ones), least recently crawled first. */
+  listShops(): Promise<AllowedShopRow[]>;
+  saveProbe(shopId: string, patch: ShopProbePatch): Promise<void>;
+  loadKnown(domain: string): Promise<KnownProducts>;
+  upsertCrawled(rows: CrawledProduct[]): Promise<void>;
+  saveCursor(shopId: string, cursor: string | null, crawledAt: string): Promise<void>;
+  /** Crawled products to tag: those never tagged or waiting (pending); `all` re-tags every active/pending crawled product. */
+  listForRuleTagging(options: { all: boolean; limit?: number }): Promise<RuleTagSource[]>;
+  saveRuleTags(patches: RuleTagPatch[]): Promise<void>;
+  /** Active products and the shops they come from: the numbers of the paid offer. */
+  catalogStats(): Promise<{ products: number; shops: number }>;
+  /** Every product that is not demo, for the coverage report. */
+  listForCoverage(): Promise<CoverageProductRow[]>;
+  createRun(kind: CatalogRunRow["kind"]): Promise<CatalogRunRow>;
+  finishRun(id: string, patch: Partial<Pick<CatalogRunRow, "status" | "added" | "updated" | "rejected" | "minutes" | "details">>): Promise<void>;
+};
+
 /** Description words the dictionary did not recognize (lib/recommend/keywords.ts), counted. */
 export type UnknownKeywordsRepo = {
   record(words: readonly string[]): Promise<void>;
@@ -262,6 +337,7 @@ export type UnknownKeywordsRepo = {
 
 export type Repos = {
   catalog: CatalogRepo;
+  crawl: CrawlRepo;
   guides: GuidesRepo;
   results: ResultsRepo;
   products: ProductsRepo;

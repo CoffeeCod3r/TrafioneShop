@@ -3,7 +3,7 @@ import type { Json, ProductRow } from "@/lib/db";
 import { describeError, logEvent } from "@/lib/log";
 import { affiliateNetworkDomains } from "@/lib/outbound";
 import { webPickSchema, MIN_VERIFIED_WEB_PICKS, dedicationsSchema, type Dedications, type WebPick } from "@/lib/paid/schema";
-import { band, BAND_WIDE, pickDiverse, rankPool, reasonFor, wantedFromQuiz, type Scored } from "@/lib/recommend/score";
+import { band, BAND_WIDE, pickDiverse, rankPool, reasonFor, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
 import { quizAnswersSchema, type QuizAnswers } from "@/lib/quiz/schema";
 import { FALLBACK_DEDICATIONS, isSameProduct, normalizeUrl, type SearchJob } from "@/lib/search/core";
 import { getAi } from "@/lib/services/ai";
@@ -25,13 +25,13 @@ const hostOf = (value: string | null | undefined): string | null => {
 };
 
 /** When the product's page was last successfully looked at (the newer of the two check timestamps). */
-function checkedTime(product: ProductRow): number {
+export function checkedTime(product: ProductRow): number {
   const times = [product.checked_at, product.last_check_at].map((value) => (value ? Date.parse(value) : Number.NaN));
   return Math.max(0, ...times.filter((time) => !Number.isNaN(time)));
 }
 
 /** A pool product as a paid pick. Link, price and check time come from the stored, already checked product. */
-function toWebPick(product: ProductRow, reason: string): WebPick | null {
+export function toWebPick(product: ProductRow, reason: string): WebPick | null {
   const url = product.url ?? product.affiliate_url;
   const shopDomain = hostOf(product.url) ?? hostOf(product.affiliate_url);
   const checked = checkedTime(product);
@@ -60,8 +60,15 @@ function toWebPick(product: ProductRow, reason: string): WebPick | null {
  *   4. the rest of the ±30 % band (other categories).
  * Returns the candidates in that order, each with its stage.
  */
-export function stagedCandidates(rows: Parameters<typeof rankPool>[0], answers: QuizAnswers, avoid: string[], seed: string): { item: Scored; stage: number }[] {
-  const wanted = { ...wantedFromQuiz(answers), avoid: avoid.filter(isAllowedTag) };
+export function stagedCandidates(
+  rows: Parameters<typeof rankPool>[0],
+  answers: QuizAnswers,
+  avoid: string[],
+  seed: string,
+  /** What the search looks for when it knows more than the quiz (description, photo tags): the paid database search. */
+  wantedOverride?: Wanted,
+): { item: Scored; stage: number }[] {
+  const wanted = wantedOverride ?? { ...wantedFromQuiz(answers), avoid: avoid.filter(isAllowedTag) };
   const related = { ...wanted, interests: [...new Set([...wanted.interests, ...wanted.lifestyleInterests])], lifestyleInterests: [] };
   const ranked = rankPool(rows, wanted, seed);
   const relatedRanked = rankPool(rows, related, seed);
@@ -77,7 +84,7 @@ export function stagedCandidates(rows: Parameters<typeof rankPool>[0], answers: 
   add(ranked.filter((item) => item.level === 1), 1);
   add(ranked.filter((item) => item.level === 2 || item.level === 3), 2);
   add(relatedRanked.filter((item) => item.level >= 1 && item.level <= 3), 3);
-  add(ranked.filter((item) => item.level === 4), 4);
+  add(ranked.filter((item) => item.level === 4 || item.level === 5), 4);
   return out;
 }
 

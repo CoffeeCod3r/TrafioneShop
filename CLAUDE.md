@@ -17,23 +17,42 @@ about the recipient and can optionally add a photo of them.
   - `catalog`: the AI picks 5 gifts from our catalog of partner shops (affiliate links, we earn a commission).
     Label: "Z naszych sklepów partnerskich".
   All outbound links go through `/go` with a click source: `free-web`, `paid-web`, `catalog` (or `share`).
-- PAID: "Więcej propozycji" (10 gifts instead of 5, from the whole web, plus 3 dedications), two offers (lib/offers.ts): one search for 4.99 PLN, or a pack of
+- PAID: "Więcej propozycji" (10 gifts instead of 5, plus 3 dedications), two offers (lib/offers.ts): one search for 4.99 PLN, or a pack of
   10 searches for 10 recipients (14.99 PLN; offer id `pack10`; the old pack of 8 is legacy and only kept for
   purchases already made; an offer may get a promo price via `promoGrosze` + `PROMO_ENDS_AT`, today none has).
   The server decides the price and rejects a checkout whose expected price changed. Stripe prices
   are inline (`price_data`), there are no Stripe Price IDs. The pack is held by a cookie / pack link, no accounts.
-  Description of the search itself: The AI with web search
-  looks through trusted Polish shops, checks price and availability on each product page, and returns
-  10 different suggestions (web_search max 6 = `PAID_SEARCH_MAX_SEARCHES`, web_fetch max 15, no repeats from the free
-  result by id, normalized URL or name) plus 3 gift-card dedications (written in the same `save_web_picks` call).
-  Missing places are topped up from the product pool (`lib/search/pool-topup.ts`: status active, checked within 7 days,
-  budget ±15 % → ±30 %, then related interests; `WebPick.source` = web | pool, data and logs only, never in the UI).
-  If the total stays below 10, a single search is refunded automatically (the found products stay visible for free
-  with a notice) and a pack search goes back into the pack (no credit used). `allowed_shops.web_search=false` keeps a
-  shop that blocks fetches (empik.com) out of the AI search while its links still work.
+  `PAID_WEB_SEARCH=false` (NOT the default until the first crawl and `npm run eval:paid`: the code default is `true`): the paid search is a deeper search of OUR database (`lib/search/db-search.ts`,
+  NO web search, runs in the app via `dispatchSearch`): 10 different products, no repeat of the free 5 (id, normalized
+  URL, name), from at least 5 shops, all with `last_check_at` < 3 days, inside the budget, a finer score than the free
+  one (budget, recipient, age, style, occasion, description via the dictionary, photo-derived tags stored with the
+  result), a quick GET of the 10 links before showing (dead/sold-out/over-budget ones are replaced and written back to
+  the pool). Fewer than 10 (or < 5 shops): the same refund path as before (single = Stripe refund, products found stay
+  visible for free; pack = the credit goes back). Dedications: ONE Haiku call without tools (max_tokens 400), templates
+  (`lib/search/dedication-templates.ts`) on error or when `DAILY_AI_BUDGET_PLN` is used up. The offer wording is
+  "rozszerzone wyszukiwanie w [N] sprawdzonych produktach z [M] polskich sklepów", numbers from the database
+  (`catalog_stats()`, `lib/catalog/claim.ts`). `PAID_WEB_SEARCH=true` brings back the AI web search (`lib/search/core.ts`,
+  web_search max 6 = `PAID_SEARCH_MAX_SEARCHES`, web_fetch max 15, pool top-up of `lib/search/pool-topup.ts`).
+  `allowed_shops.web_search=false` keeps a shop that blocks fetches (empik.com) out of the AI web search while its links still work.
 
-- `PAYMENTS_ENABLED` (default false): when false, paid offers are replaced by "Więcej propozycji z całego
-  internetu – już wkrótce" and `/api/checkout` returns 403. An admin logged in at /admin can still pay (for tests).
+- Catalog WITHOUT AI (`lib/crawl`, `lib/catalog`, `seeds/shops.ts`; workflow `.github/workflows/catalog.yml`, daily 02:00 UTC):
+  1. `npm run shops:seed` copies `seeds/shops.ts` (~70 shops, tiers general/category/niche) into `allowed_shops` (new shops start
+     inactive); `npm run shops:probe` (Sundays) checks robots.txt, sitemap, product URL pattern and 5 sample pages: `crawl_ok` =
+     at least 4 of 5 pages with a price in JSON-LD/meta, then the shop is activated.
+  2. `npm run catalog:crawl` (ZERO AI): product URLs from the sitemap, max `CRAWL_PER_SHOP` (120) pages per shop per run, progress in
+     `allowed_shops.crawl_cursor`, JSON-LD (Product/Offer/AggregateOffer/BreadcrumbList) then meta fallback, rejects: no price,
+     currency != PLN, unavailable, > 1000 PLN, adult/alcohol/tobacco/weapon. 1 request/s per domain (more with Crawl-delay), max 4 domains at
+     once, honest User-Agent `PrezentoskopBot (+https://prezentoskop.pl/kontakt)`, robots.txt respected, 8 s timeout, 429/403 stops the shop for the run.
+     Upsert to `products` (`source='crawl'`, `network='direct'`, `commission_rate=0`, `status='active'`, no shop photo), dedup by normalized URL and (shop + name).
+  3. `npm run catalog:tag:rules` (ZERO AI): `lib/catalog/category-map.ts` (shop category phrase -> tags; EDIT it when the report lists
+     unassigned categories) + `lib/catalog/name-keywords.ts` + the description dictionary on the name; recipient/gender/age from phrases.
+     No interest tag -> `status='pending'`.
+  4. `npm run catalog:verify -- --only-stale` (links and prices), `npm run coverage:report` (Sundays; interest x budget x recipient, >= 3 shops per
+     interest, >= 8 products per cell, >= 1500 active; only PROPOSES shops). Every step writes a row to `catalog_runs` and to the job summary.
+  The nightly AI top-up (`nightly-catalog.yml`) has no schedule any more (manual only). Tests: `npm run test:crawl`, `test:rules`, `test:paid`;
+  `npm run eval:paid` (8 personas on the real database, run it after the first crawl).
+
+- `PAYMENTS_ENABLED` (default false): when false, paid offers are replaced by "Więcej propozycji – już wkrótce" and `/api/checkout` returns 403. An admin logged in at /admin can still pay (for tests).
 
 ## Product cards and catalog check
 - ONE product card (`components/products/product-card.tsx`) for free results, paid results and guides; data comes
@@ -113,9 +132,12 @@ about the recipient and can optionally add a photo of them.
   The photo never goes to the paid search, only the finished style profile does.
 - Free tier, `SOURCE_MODE=catalog` (and the budget/limit fallback): the AI returns only product IDs from the list we pass to it.
 - Free tier, `SOURCE_MODE=web`: same rule as the paid tier (domain in `allowed_shops` + page opened with `web_fetch`).
-- Paid tier: accept only links whose domain is in the `allowed_shops` table AND that the AI
-  actually opened with `web_fetch` in this run. Verify this server-side from the tool-use
-  blocks in the response, never from the AI's own claims.
+- Paid tier, `PAID_WEB_SEARCH=false` (NOT the default until the first crawl and `npm run eval:paid`: the code default is `true`): only products of our own database (domain in `allowed_shops`, page checked
+  within 3 days); the AI writes nothing but the dedications. With `PAID_WEB_SEARCH=true`: accept only links whose domain is in
+  the `allowed_shops` table AND that the AI actually opened with `web_fetch` in this run. Verify this server-side from the
+  tool-use blocks in the response, never from the AI's own claims.
+- The catalog crawl, the rule tagging and the link verification use NO AI and no AI key. The crawler never fetches pages
+  of a shop that is not in `allowed_shops` with `crawl_ok`, always honors robots.txt, and never stores or shows shop photos.
 - Validate every AI response with Zod. On failure retry once, then fall back
   (free: non-AI selection; paid: automatic refund).
 - Every AI call has a max_tokens limit; paid search also has a max number of searches/fetches.

@@ -3,7 +3,7 @@ import { recordAiUsage } from "@/lib/ai/usage";
 import type { FreeSource, PurchaseRow } from "@/lib/db";
 import { getEnv, getServiceEnv } from "@/lib/env";
 import { describeError, logEvent } from "@/lib/log";
-import { isMockMode } from "@/lib/mode";
+import { isMockMode, isPaidWebSearchEnabled } from "@/lib/mode";
 import { PICKS_COUNT, quizFit, selectCandidates } from "@/lib/picks/candidates";
 import { quizAnswersSchema } from "@/lib/quiz/schema";
 import {
@@ -63,6 +63,18 @@ function appStore(): SearchStore {
  * Call it inside `after()` so the HTTP response is not held up. Never throws.
  */
 export async function dispatchSearch(job: SearchJob): Promise<void> {
+  // The paid search is a search of our own database (no web search, no Edge Function) unless PAID_WEB_SEARCH=true.
+  if (job.kind === "paid" && !isPaidWebSearchEnabled()) {
+    try {
+      const { runPaidDbSearch } = await import("@/lib/search/db-search");
+      const outcome = await runPaidDbSearch(job);
+      if (!outcome.ok) await handleSearchFailure(job, outcome.reason);
+    } catch (error) {
+      logEvent("paid.db_search_dispatch_failed", describeError(error));
+      await handleSearchFailure(job, "error").catch((failure) => logEvent("search.failure_handler_failed", { kind: job.kind, ...describeError(failure) }));
+    }
+    return;
+  }
   try {
     if (isMockMode()) {
       const outcome = await runSearchJob(

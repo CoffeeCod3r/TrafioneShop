@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CatalogScope } from "@/components/catalog-scope";
 import { ContactEmail, LegalPage, OwnerData, Review, Val } from "@/components/legal/legal";
 import { LEGAL } from "@/lib/legal-config";
 import { arePaymentsEnabled } from "@/lib/payments-gate";
@@ -54,15 +55,14 @@ export default function TermsPage() {
         <h2>§ 3. Usługa darmowa</h2>
         <ul>
           <li>
-            Obejmuje quiz (kilka pytań, ok. minuty), opcjonalną analizę zdjęcia, profil stylu i 5 propozycji prezentów wybranych przez
-            AI z polskich sklepów, a także możliwość udostępnienia wyniku.
+            Obejmuje quiz (kilka pytań, ok. minuty), opcjonalną analizę zdjęcia i opisu osoby oraz 5 propozycji prezentów z naszej
+            bazy sprawdzonych produktów z polskich sklepów, a także możliwość udostępnienia wyniku.
           </li>
           <li>
-            Darmowe propozycje AI znajduje, przeszukując strony zaufanych polskich sklepów i sprawdzając na stronie
-            każdego produktu cenę i dostępność (podajemy datę sprawdzenia). Wyszukiwanie trwa zwykle 1–2 minuty, a
-            wynik pojawia się na stronie sam. Jeśli wyszukiwanie w sieci jest chwilowo niedostępne (np. dzienny limit
-            kosztów albo dzienny limit wyszukiwań na urządzenie, obecnie 3), propozycje pochodzą z naszej bazy
-            produktów. Ten sam quiz może przez 24 godziny dostać te same, już sprawdzone propozycje.
+            Propozycje dobieramy z naszej bazy produktów, które zbieramy z publicznych danych zaufanych polskich sklepów
+            i których cenę oraz dostępność sprawdzamy automatycznie na stronach sklepów (przy produkcie podajemy datę
+            sprawdzenia). AI (model Claude firmy Anthropic) pomaga tylko przy analizie zdjęcia i opisu osoby, którego
+            nasz słownik nie rozumie. Wynik pojawia się zwykle od razu.
           </li>
           <li>
             Niektóre linki mogą być <strong>linkami partnerskimi</strong>: jeśli kupisz coś po kliknięciu, możemy
@@ -100,12 +100,13 @@ export default function TermsPage() {
         )}
         <ul>
           <li>
-            To usługa cyfrowa. Obejmuje: przeszukanie przez AI zaufanych polskich sklepów w całym internecie,
-            sprawdzenie na stronie każdego produktu ceny i dostępności, przedstawienie 10 propozycji (zamiast 5
-            z wyniku darmowego, bez powtórzeń z niego) oraz 3 dedykacji na bilecik. Jeśli wyszukiwanie w internecie
-            znajdzie mniej niż 10 produktów, brakujące propozycje uzupełniamy produktami z naszej bazy, których link,
-            cenę i dostępność sprawdziliśmy w ciągu ostatnich 7 dni. Gdy mimo to nie uzbieramy 10 propozycji, stosujemy
-            zwrot opisany poniżej.
+            To usługa cyfrowa. Obejmuje: rozszerzone wyszukiwanie w <CatalogScope />, czyli dokładniejsze
+            dopasowanie do osoby (budżet, odbiorca, wiek, styl, okazja oraz opis osoby i profil stylu ze zdjęcia),
+            wyłącznie wśród produktów, których cenę i dostępność sprawdziliśmy w ciągu ostatnich 3 dni, szybkie sprawdzenie
+            działania linków przed pokazaniem wyniku, przedstawienie 10 propozycji z co najmniej 5 różnych sklepów
+            (zamiast 5 z wyniku darmowego, bez powtórzeń z niego) oraz 3 dedykacji na bilecik. Wyszukiwanie nie
+            przeszukuje całego internetu: działa na naszej bazie sprawdzonych produktów. Jeśli nie uzbieramy 10
+            propozycji, stosujemy zwrot opisany poniżej.
           </li>
           <li>
             Dostępne są dwie oferty: <strong>jedno wyszukiwanie</strong> (4,99 zł brutto) oraz{" "}

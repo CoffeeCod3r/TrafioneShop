@@ -21,6 +21,7 @@ import { getSourceMode, isMockMode } from "@/lib/mode";
 import { getOffersQuote } from "@/lib/offers-server";
 import { getPackFromCookies } from "@/lib/packs";
 import { canUsePayments } from "@/lib/payments-gate";
+import { getCatalogScope } from "@/lib/catalog/stats";
 import { getResultView } from "@/lib/results";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,6 +82,7 @@ async function ResultContent({ params, searchParams }: PageProps) {
   const quote = getOffersQuote();
   const pack = await getPackFromCookies();
   const paymentsOpen = await canUsePayments();
+  const catalogScope = await getCatalogScope();
   // A search from a pack that found too few products goes back into the pack and the result is "none" again.
   const creditRestored = pack !== null && result.paid_status === "none" && (justPaid || query.pakiet === "zwrot");
 
@@ -132,7 +134,9 @@ async function ResultContent({ params, searchParams }: PageProps) {
               ? "Sprawdzone produkty z polskich sklepów"
               : webSource
                 ? "Wybrane przez AI z polskich sklepów"
-                : "Z naszych sklepów partnerskich"}
+                : hasAffiliate
+                  ? "Z naszych sklepów partnerskich"
+                  : "Sprawdzone produkty z polskich sklepów"}
         </h2>
         {(warmSource || !webSource || hasAffiliate) && (
           <p className="text-xs text-muted-foreground">
@@ -168,6 +172,7 @@ async function ResultContent({ params, searchParams }: PageProps) {
         creditRestored={creditRestored}
         webPicks={result.webPicks}
         dedications={result.dedications}
+        catalogScope={catalogScope}
       />
 
       {pack && result.paid_status !== "none" && (

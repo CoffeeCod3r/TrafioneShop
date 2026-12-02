@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CatalogScope } from "@/components/catalog-scope";
 import { InfoPage } from "@/components/info/info-page";
 import { arePaymentsEnabled } from "@/lib/payments-gate";
 import { SITE_NAME } from "@/lib/site";
@@ -46,8 +47,9 @@ export default function HowWeEarnPage() {
       <section className="flex flex-col gap-3">
         <h2>Płatne opcje</h2>
         <p>
-          Oprócz darmowego wyniku (5 propozycji) oferujemy płatną opcję „Więcej propozycji”: 10 prezentów z całego
-          internetu zamiast 5, bez powtórzeń z wyniku darmowego, oraz 3 dedykacje na bilecik. Można ją kupić jako jedno
+          Oprócz darmowego wyniku (5 propozycji) oferujemy płatną opcję „Więcej propozycji”: rozszerzone wyszukiwanie w{" "}
+          <CatalogScope />, czyli 10 prezentów zamiast 5, z co najmniej 5 różnych sklepów, bez powtórzeń z wyniku
+          darmowego, oraz 3 dedykacje na bilecik. Można ją kupić jako jedno
           wyszukiwanie albo w pakiecie dla kilku osób. To jednorazowa płatność, bez abonamentu, a cena widoczna przy
           przycisku jest ceną, którą płacisz.
         </p>
@@ -63,14 +65,16 @@ export default function HowWeEarnPage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2>Jak AI wybiera produkty</h2>
+        <h2>Jak wybieramy produkty</h2>
         <p>
-          AI nie dostaje informacji o tym, które sklepy są partnerskie ani ile wynosi prowizja. Wybiera produkty według
-          dopasowania do osoby: jej zainteresowań, stylu, okazji, opisu i budżetu.
+          Produkty wybiera algorytm, który nie dostaje informacji o tym, które sklepy są partnerskie ani ile wynosi
+          prowizja. Dopasowuje je do osoby: jej zainteresowań, stylu, okazji, opisu i budżetu. AI pomaga tylko przy
+          analizie zdjęcia lub opisu osoby i przy dedykacjach, a jego też nie informujemy o prowizjach.
         </p>
         <p>
-          To samo dotyczy wyboru z naszej bazy produktów (np. po przekroczeniu dziennego limitu kosztów albo gdy
-          wyszukiwanie się nie uda): kolejność propozycji zależy od dopasowania do osoby, a nie od wysokości prowizji.
+          To samo dotyczy płatnego wyszukiwania i każdego uzupełnienia wyniku: kolejność propozycji zależy od dopasowania do
+          osoby, a nie od wysokości prowizji. Część produktów w bazie pochodzi ze sklepów bez programu partnerskiego,
+          z których nie mamy żadnej prowizji.
         </p>
       </section>
 

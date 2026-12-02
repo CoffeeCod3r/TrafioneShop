@@ -62,3 +62,14 @@ export function assertModeAllowed(): void {
     throw new Error(MOCK_MODE_IN_PRODUCTION_ERROR);
   }
 }
+
+/**
+ * PAID_WEB_SEARCH (default TRUE until the database is full): does the paid search use the AI web search
+ * (lib/search/core.ts)? When false it is a deeper search of our own checked product database
+ * (lib/search/db-search.ts), with no web search at all. The default stays true so that merging the catalog crawler
+ * does not change the live paid search before the crawl has filled the database; set PAID_WEB_SEARCH=false (Netlify)
+ * after the first crawl and `npm run eval:paid`. Server only.
+ */
+export function isPaidWebSearchEnabled(): boolean {
+  return parseBool(process.env.PAID_WEB_SEARCH, true);
+}

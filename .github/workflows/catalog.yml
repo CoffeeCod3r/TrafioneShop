@@ -1,0 +1,127 @@
+# The catalog WITHOUT AI: shops -> crawl (sitemap.xml + JSON-LD) -> tag by rules -> verify links -> coverage.
+# Nothing here calls an AI. Free GitHub plan: ~20 minutes a night is about 600 minutes a month (target: < 900).
+#
+# Schedule: every day 02:00 UTC = crawl -> tag -> verify (stale products only). On Sundays the shop probe runs first and
+# the coverage report last.
+# By hand (also from the GitHub mobile app: Actions -> Katalog -> Run workflow): pick a step and an optional limit.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions), never in code or logs:
+#   SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY
+# Optional repository variables: CRAWL_PER_SHOP (120), CRAWL_MAX_MINUTES (15), VERIFY_MAX_MINUTES (8).
+name: Katalog
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "Krok do uruchomienia"
+        type: choice
+        default: all
+        options:
+          - all
+          - probe
+          - crawl
+          - tag
+          - verify
+          - coverage
+      limit:
+        description: "Limit: stron na sklep (crawl) albo produktów (tag, verify). Puste = domyślny"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # The scripts write to the real database; MOCK_MODE only affects the web app, not these jobs.
+      MOCK_MODE: "true"
+      REAL_DB: "true"
+      STEP: ${{ github.event_name == 'workflow_dispatch' && inputs.step || 'all' }}
+      LIMIT: ${{ github.event_name == 'workflow_dispatch' && inputs.limit || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Plan
+        id: plan
+        run: |
+          echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+          sunday=false
+          [ "$(date -u +%u)" = "7" ] && sunday=true
+          probe=false; crawl=false; tag=false; verify=false; coverage=false
+          case "$STEP" in
+            all)
+              crawl=true; tag=true; verify=true
+              # Probe and coverage only on Sundays (or by hand with the step picked).
+              if [ "$sunday" = "true" ]; then probe=true; coverage=true; fi ;;
+            probe) probe=true ;;
+            crawl) crawl=true ;;
+            tag) tag=true ;;
+            verify) verify=true ;;
+            coverage) coverage=true ;;
+          esac
+          {
+            echo "probe=$probe"; echo "crawl=$crawl"; echo "tag=$tag"; echo "verify=$verify"; echo "coverage=$coverage"
+          } >> "$GITHUB_OUTPUT"
+          echo "Kroki: probe=$probe crawl=$crawl tag=$tag verify=$verify coverage=$coverage (limit: ${LIMIT:-domyślny})"
+
+      - name: Test sklepów (probe)
+        if: steps.plan.outputs.probe == 'true'
+        timeout-minutes: 10
+        run: npm run shops:probe
+
+      - name: Crawl (sitemap + JSON-LD, bez AI)
+        if: steps.plan.outputs.crawl == 'true'
+        timeout-minutes: 25
+        env:
+          CRAWL_PER_SHOP: ${{ env.LIMIT || vars.CRAWL_PER_SHOP || '120' }}
+          CRAWL_MAX_MINUTES: ${{ vars.CRAWL_MAX_MINUTES || '15' }}
+        run: npm run catalog:crawl
+
+      - name: Tagowanie regułami (bez AI)
+        if: steps.plan.outputs.tag == 'true'
+        timeout-minutes: 5
+        run: npm run catalog:tag:rules
+
+      - name: Sprawdzenie linków i cen (tylko nieaktualne)
+        if: steps.plan.outputs.verify == 'true'
+        timeout-minutes: 12
+        env:
+          VERIFY_MAX_MINUTES: ${{ vars.VERIFY_MAX_MINUTES || '8' }}
+          VERIFY_LIMIT: ${{ env.LIMIT || '400' }}
+        run: npm run catalog:verify -- --only-stale --limit "$VERIFY_LIMIT"
+
+      - name: Raport pokrycia
+        if: steps.plan.outputs.coverage == 'true'
+        timeout-minutes: 5
+        run: npm run coverage:report
+
+      - name: Zużyte minuty
+        if: always()
+        env:
+          START: ${{ steps.plan.outputs.start }}
+        run: |
+          [ -n "$START" ] || exit 0
+          seconds=$(( $(date +%s) - START ))
+          minutes=$(( (seconds + 59) / 60 ))
+          {
+            echo "## Podsumowanie przebiegu"
+            echo
+            echo "- ⏱ Cały przebieg: **${minutes} min** (GitHub liczy każdy przebieg w górę do pełnej minuty)"
+            echo "- Cel: poniżej 900 minut miesięcznie (darmowy plan ma 2000)"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -36,6 +36,8 @@ type PaidSearchSectionProps = {
   creditRestored: boolean;
   webPicks: WebPick[] | null;
   dedications: Dedications | null;
+  /** "ponad 4 500 sprawdzonych produktach z 38 polskich sklepów" (from the database, see lib/catalog/claim.ts). */
+  catalogScope: string;
 };
 
 const pln = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" });
@@ -55,6 +57,7 @@ export function PaidSearchSection({
   creditRestored,
   webPicks,
   dedications,
+  catalogScope,
 }: PaidSearchSectionProps) {
   if (IN_PROGRESS.includes(status)) return <SearchProgress resultId={resultId} status={status} />;
 
@@ -109,12 +112,12 @@ export function PaidSearchSection({
     return (
       <Section>
         <p className="rounded-2xl border-[3px] border-ink bg-lilac/60 p-5 text-center font-semibold shadow-[5px_5px_0_var(--ink)]">
-          Więcej propozycji z całego internetu – już wkrótce
+          Więcej propozycji – już wkrótce
         </p>
       </Section>
     );
   }
-  return <OfferPicker resultId={resultId} quote={quote} packUsedUp={pack !== null} />;
+  return <OfferPicker resultId={resultId} quote={quote} packUsedUp={pack !== null} catalogScope={catalogScope} />;
 }
 
 function Section({ children }: { children: React.ReactNode }) {
@@ -191,7 +194,7 @@ function SearchProgress({ resultId, status }: { resultId: string; status: PaidSt
 }
 
 const BENEFITS = [
-  { icon: Gift, text: "10 propozycji zamiast 5, z całego internetu" },
+  { icon: Gift, text: "10 propozycji zamiast 5, bez powtórzeń z darmowego wyniku" },
   { icon: BadgeCheck, text: "Sprawdzona cena i dostępność każdego produktu" },
   { icon: PenLine, text: "Do tego 3 dedykacje na bilecik do wyboru" },
   { icon: RotateCcw, text: "Zwrot pieniędzy, jeśli znajdziemy mniej niż 10 propozycji" },
@@ -244,7 +247,17 @@ function Countdown({ endsAt, serverNow }: { endsAt: string; serverNow: number })
 
 const grosze = (value: number) => pln.format(value / 100);
 
-function OfferPicker({ resultId, quote, packUsedUp }: { resultId: string; quote: OffersQuote; packUsedUp: boolean }) {
+function OfferPicker({
+  resultId,
+  quote,
+  packUsedUp,
+  catalogScope,
+}: {
+  resultId: string;
+  quote: OffersQuote;
+  packUsedUp: boolean;
+  catalogScope: string;
+}) {
   const router = useRouter();
   // The pack is pre-selected; the single search is one tap away.
   const [offer, setOffer] = useState<CheckoutOffer>("pack10");
@@ -289,8 +302,8 @@ function OfferPicker({ resultId, quote, packUsedUp }: { resultId: string; quote:
     <Section>
       <div className="flex flex-col gap-4 rounded-2xl border-[3px] border-ink bg-lilac/60 p-5 shadow-[5px_5px_0_var(--ink)]">
         <p className="text-sm text-muted-foreground">
-          AI przeszuka zaufane polskie sklepy w całym internecie i dobierze 10 kolejnych prezentów do tego samego profilu,
-          bez powtórzeń z darmowego wyniku.
+          Rozszerzone wyszukiwanie w {catalogScope} dobierze 10 kolejnych prezentów do tego samego profilu, bez
+          powtórzeń z darmowego wyniku, z co najmniej 5 różnych sklepów. Przed pokazaniem sprawdzamy, czy linki działają.
           {packUsedUp && " Wykorzystałeś już wszystkie wyszukiwania z poprzedniego pakietu."}
         </p>
         <ul className="flex flex-col gap-2 text-sm">
@@ -455,7 +468,7 @@ function PackRedeem({
         </p>
         <Button type="button" size="xl" onClick={redeem} disabled={busy}>
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Globe aria-hidden />}
-          Szukaj w internecie (użyj 1 z pakietu)
+          Szukaj (użyj 1 z pakietu)
         </Button>
         {error && (
           <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive" role="alert">
