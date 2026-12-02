@@ -234,8 +234,9 @@ section("Dedications: one call, no tools, 400 tokens; templates on error or budg
   check(["christmas", "st_nicholas", "birthday", "other", "unknown"].every((occasion) => dedicationTemplates({ occasion } as never).length === 3), "templates for every occasion");
 }
 
-section("Routing: PAID_WEB_SEARCH=false (default) uses the database, no web search");
+section("Routing: PAID_WEB_SEARCH=false uses the database, no web search");
 {
+  process.env.PAID_WEB_SEARCH = "false";
   const { job, resultId } = await seedResult(5);
   await dispatchSearch(job);
   const result = await repos.results.getById(resultId);

@@ -22,7 +22,7 @@ about the recipient and can optionally add a photo of them.
   purchases already made; an offer may get a promo price via `promoGrosze` + `PROMO_ENDS_AT`, today none has).
   The server decides the price and rejects a checkout whose expected price changed. Stripe prices
   are inline (`price_data`), there are no Stripe Price IDs. The pack is held by a cookie / pack link, no accounts.
-  `PAID_WEB_SEARCH=false` (default): the paid search is a deeper search of OUR database (`lib/search/db-search.ts`,
+  `PAID_WEB_SEARCH=false` (NOT the default until the first crawl and `npm run eval:paid`: the code default is `true`): the paid search is a deeper search of OUR database (`lib/search/db-search.ts`,
   NO web search, runs in the app via `dispatchSearch`): 10 different products, no repeat of the free 5 (id, normalized
   URL, name), from at least 5 shops, all with `last_check_at` < 3 days, inside the budget, a finer score than the free
   one (budget, recipient, age, style, occasion, description via the dictionary, photo-derived tags stored with the
@@ -132,7 +132,7 @@ about the recipient and can optionally add a photo of them.
   The photo never goes to the paid search, only the finished style profile does.
 - Free tier, `SOURCE_MODE=catalog` (and the budget/limit fallback): the AI returns only product IDs from the list we pass to it.
 - Free tier, `SOURCE_MODE=web`: same rule as the paid tier (domain in `allowed_shops` + page opened with `web_fetch`).
-- Paid tier, `PAID_WEB_SEARCH=false` (default): only products of our own database (domain in `allowed_shops`, page checked
+- Paid tier, `PAID_WEB_SEARCH=false` (NOT the default until the first crawl and `npm run eval:paid`: the code default is `true`): only products of our own database (domain in `allowed_shops`, page checked
   within 3 days); the AI writes nothing but the dedications. With `PAID_WEB_SEARCH=true`: accept only links whose domain is in
   the `allowed_shops` table AND that the AI actually opened with `web_fetch` in this run. Verify this server-side from the
   tool-use blocks in the response, never from the AI's own claims.

@@ -13,7 +13,9 @@ wyłącznie w GitHub Actions (workflow **Katalog**, `.github/workflows/catalog.y
 
    Nie wpisuj ich nigdzie indziej: nie trafiają do kodu ani do logów. Zmienne opcjonalne (zakładka *Variables*):
    `CRAWL_PER_SHOP` (120), `CRAWL_MAX_MINUTES` (15), `VERIFY_MAX_MINUTES` (8).
-3. **Netlify** (aplikacja): zmienna `PAID_WEB_SEARCH=false` (to wartość domyślna, wystarczy ją nie ustawiać).
+3. **Netlify** (aplikacja): `PAID_WEB_SEARCH` ma domyślnie wartość `true` (płatne wyszukiwanie nadal używa AI z internetem),
+   żeby scalenie crawlera nie zmieniło działającej oferty, zanim baza się zapełni. Dopiero po pierwszym crawlu i
+   `npm run eval:paid` ustaw w Netlify `PAID_WEB_SEARCH=false` (płatne wyszukiwanie przeszukuje wtedy naszą bazę).
 4. **Pierwszy przebieg** (z komputera lub telefonu, patrz niżej): krok `probe`, potem `crawl`, `tag`, `verify`, `coverage`.
    Przeczytaj raport `probe` (sklep | tier | crawl_rate | powód) w podsumowaniu przebiegu i popraw `seeds/shops.ts`.
 5. Po pierwszym crawlu uruchom lokalnie `npm run eval:paid` (8 person na prawdziwej bazie).
