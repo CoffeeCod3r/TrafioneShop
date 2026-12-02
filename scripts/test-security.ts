@@ -8,6 +8,7 @@
 import { affiliateNetworkDomains, safeOutboundUrl } from "../lib/outbound.ts";
 import { isFetchableUrl, isPrivateHost } from "../lib/net-guard.ts";
 import { isSameSecret } from "../lib/secret.ts";
+import { describeErrorDetails, scrubMessage } from "../lib/log.ts";
 
 let failures = 0;
 function check(ok: boolean, label: string) {
@@ -57,6 +58,20 @@ check(isFetchableUrl("https://www.empik.com/produkt"), "dozwolony: https://www.e
 check(isFetchableUrl("https://8a.pl/x"), "dozwolony: https://8a.pl/x (domena zaczynająca się cyfrą)");
 check(!isPrivateHost("172.32.0.1"), "172.32.0.1 to adres publiczny");
 check(isFetchableUrl("http://127.0.0.1:4000/", true), "testy: lokalny serwer dozwolony tylko z allowLocal");
+
+console.log("\nLogi błędów (scrubMessage / describeErrorDetails)");
+// Fake values assembled at runtime: no key-like literals in the repository.
+const fakeKey = ["rk", "live", "A1b2C3d4E5f6G7h8I9j0K1l2"].join("_");
+const scrubbed = scrubMessage(`Invalid API Key provided: ${fakeKey.slice(0, 8)}****k1l2 for jan.kowalski@example.com at https://api.stripe.com/v1/x?key=abc card 4242 4242 4242 4242`);
+check(!/rk_live|\*\*\*\*|@example|https?:|4242/.test(scrubbed), `komunikat bez klucza, e-maila, URL i numeru: "${scrubbed}"`);
+check(scrubMessage(`token ${fakeKey} i whsec_${"x".repeat(30)}`).includes("[key]") && !scrubMessage(`${fakeKey}`).includes("A1b2"), "klucze zastąpione");
+check(scrubMessage("a ".repeat(300)).length <= 200, "komunikat obcięty do 200 znaków");
+const stripeLike = Object.assign(new Error("No such price"), { type: "StripeInvalidRequestError", code: "resource_missing", param: "line_items[0]", raw: { secret: fakeKey }, headers: { authorization: fakeKey } });
+const details = describeErrorDetails(stripeLike);
+check(details.stripeType === "StripeInvalidRequestError" && details.code === "resource_missing" && details.stripeParam === "line_items[0]", "błąd Stripe: type, code, param");
+check(!JSON.stringify(details).includes("A1b2"), "szczegóły nie niosą pól raw/headers");
+check(describeErrorDetails(new Error("zwykły błąd")).stripeType === undefined, "zwykły błąd: bez pól Stripe");
+check(describeErrorDetails("tekst").errorName === "UnknownError", "nie-obiekt: UnknownError");
 
 console.log("\nSekrety (isSameSecret)");
 check(isSameSecret("a".repeat(40), "a".repeat(40)), "ten sam sekret – zgodny");
