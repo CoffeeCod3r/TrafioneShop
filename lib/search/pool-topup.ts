@@ -77,7 +77,7 @@ export function stagedCandidates(rows: Parameters<typeof rankPool>[0], answers: 
   add(ranked.filter((item) => item.level === 1), 1);
   add(ranked.filter((item) => item.level === 2 || item.level === 3), 2);
   add(relatedRanked.filter((item) => item.level >= 1 && item.level <= 3), 3);
-  add(ranked.filter((item) => item.level === 4), 4);
+  add(ranked.filter((item) => item.level === 4 || item.level === 5), 4);
   return out;
 }
 

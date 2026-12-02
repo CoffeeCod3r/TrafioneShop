@@ -506,13 +506,18 @@ export function createDemoRepos(): Repos {
           }
           return saved;
         }),
-      recommendPool: ({ minPrice, maxPrice, networkDomains, limit, tags }) =>
+      recommendPool: ({ minPrice, maxPrice, networkDomains, limit, tags, recipient }) =>
         read((data) => {
           const domains = [...data.allowed_shops.filter((shop) => shop.active).map((shop) => shop.domain.toLowerCase()), ...networkDomains];
           const clicks = new Map<string, number>();
+          const recipientClicks = new Map<string, number>();
           const since = Date.now() - 30 * 86_400_000;
           for (const click of data.clicks) {
-            if (click.product_id && Date.parse(click.created_at) > since) clicks.set(click.product_id, (clicks.get(click.product_id) ?? 0) + 1);
+            if (!click.product_id || Date.parse(click.created_at) <= since) continue;
+            clicks.set(click.product_id, (clicks.get(click.product_id) ?? 0) + 1);
+            if (recipient && data.results.find((result) => result.id === click.result_id)?.recipient === recipient) {
+              recipientClicks.set(click.product_id, (recipientClicks.get(click.product_id) ?? 0) + 1);
+            }
           }
           const linkAllowed = (url: string) => {
             // Demo products link to a local page (/demo-produkt/...), which /go allows as same-origin.
@@ -547,6 +552,7 @@ export function createDemoRepos(): Repos {
               network: p.network, status: p.status, affiliate_url: p.affiliate_url, rec_tags: p.rec_tags ?? null,
               age_min: p.age_min ?? null, age_max: p.age_max ?? null, gender: p.gender ?? null, tagged_at: p.tagged_at ?? null,
               clicks_30d: clicks.get(p.id) ?? 0,
+              clicks_recipient_30d: recipientClicks.get(p.id) ?? 0,
               shop_tier: tierOf(p.affiliate_url),
             }));
         }),

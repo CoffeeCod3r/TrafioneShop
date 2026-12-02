@@ -7,9 +7,16 @@
  * Score: interests x3 (quiz and description), recipients x2, styles x2, occasions x1, lifestyle/gift-type fit +1,
  * a bonus for a price near the middle of the budget, owned items -4, and a small jitter seeded with the result id
  * (a new search shows other picks; the same result link always shows the same ones, since it is stored).
+ * A product of a niche shop (allowed_shops.tier = niche) that matches an interest gets a bonus (WEIGHTS.niche).
  * Diversity: at most 1 product per category and 2 per shop in the top 5.
- * Fewer than 5: ±30 % band, then styles are not required, then the most clicked products in the band,
- * then any price up to the band's top. Never an empty list while the pool has products.
+ * Never fewer than 5 while the pool has products, widening step by step:
+ *   level 1  budget ±15 %, an interest match (and a style match when styles are wanted)
+ *   level 2  the same in the ±30 % band
+ *   level 3  any interest match in the ±30 % band (styles dropped)
+ *   level 4  RELATED interests ("kawa" -> "herbata") in the ±30 % band
+ *   level 5  recipient bestsellers: the rest of the ±30 % band, most clicked first (clicks on results for this recipient
+ *            count first, then all clicks)
+ *   level 6  any price up to the band's top
  * The commission never influences anything here (see /jak-zarabiamy).
  * Shared with Node scripts: relative imports with `.ts` extensions only.
  */
@@ -24,6 +31,7 @@ import {
   interestPhrase,
   isGender,
   parseRecTags,
+  relatedOf,
   STYLE_PHRASES,
   type Gender,
   type Interest,
@@ -39,8 +47,8 @@ export const AI_CANDIDATES = 25;
 export const BUDGET_FLOOR_SHARE = 0.4;
 export const BAND_STRICT = 0.15;
 export const BAND_WIDE = 0.3;
-export const WEIGHTS = { interest: 3, lifestyle: 1, recipient: 2, style: 2, occasion: 1, fit: 1, priceMax: 1.5, owned: -4, jitterMax: 0.75 };
-const POOL_LIMIT = 1500;
+export const WEIGHTS = { interest: 3, lifestyle: 1, related: 1, niche: 1.5, recipient: 2, style: 2, occasion: 1, fit: 1, priceMax: 1.5, owned: -4, jitterMax: 0.75 };
+const POOL_LIMIT = 3000;
 
 // ---------------------------------------------------------------------------
 // What we look for
@@ -52,6 +60,8 @@ export type Wanted = {
   interests: Interest[];
   /** Interest implied by the lifestyle answer (x1). */
   lifestyleInterests: Interest[];
+  /** Interests next to the wanted ones (taxonomy RELATED_INTERESTS): the level-4 fallback. */
+  related: Interest[];
   recipients: Recipient[];
   styles: Style[];
   occasions: Occasion[];
@@ -94,10 +104,12 @@ export function ownedStems(ownedItems: string | undefined): string[] {
 }
 
 export function wantedFromQuiz(answers: QuizAnswers): Wanted {
+  const lifestyleInterests = (LIFESTYLE_INTERESTS[answers.lifestyle] ?? []).filter((tag) => !answers.interests.includes(tag));
   return {
     budget: answers.budget,
     interests: [...answers.interests],
-    lifestyleInterests: (LIFESTYLE_INTERESTS[answers.lifestyle] ?? []).filter((tag) => !answers.interests.includes(tag)),
+    lifestyleInterests,
+    related: relatedOf(answers.interests, lifestyleInterests),
     recipients: [answers.recipient],
     styles: [...(GIFT_TYPE_STYLES[answers.giftType] ?? [])],
     occasions: OCCASION_CODES.has(answers.occasion) ? [answers.occasion as Occasion] : [],
@@ -118,6 +130,7 @@ export function applyDescription(wanted: Wanted, parsed: ParsedDescription): Wan
     ...wanted,
     interests,
     lifestyleInterests: wanted.lifestyleInterests.filter((tag) => !interests.includes(tag) && !avoid.includes(tag)),
+    related: relatedOf(interests, wanted.lifestyleInterests).filter((tag) => !avoid.includes(tag)),
     recipients: [...new Set([...wanted.recipients, ...parsed.recipients])],
     styles: [...new Set([...wanted.styles, ...parsed.styles])],
     occasions: [...new Set([...wanted.occasions, ...parsed.occasions])],
@@ -136,7 +149,7 @@ export type Scored = {
   row: RecommendPoolRow;
   tags: RecTags;
   score: number;
-  matched: { interests: Interest[]; styles: Style[]; recipient: boolean; occasions: Occasion[] };
+  matched: { interests: Interest[]; styles: Style[]; recipient: boolean; occasions: Occasion[]; related: Interest[] };
   /** Which fallback level admitted it (1 = strict band with all conditions). */
   level: number;
 };
@@ -190,6 +203,7 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
   const tags = tagsOf(row);
   const interests = tags.interests.filter((tag) => wanted.interests.includes(tag));
   const lifestyle = tags.interests.filter((tag) => wanted.lifestyleInterests.includes(tag));
+  const related = tags.interests.filter((tag) => (wanted.related ?? []).includes(tag));
   const styles = tags.styles.filter((tag) => wanted.styles.includes(tag));
   const occasions = tags.occasions.filter((tag) => wanted.occasions.includes(tag));
   const recipient = tags.recipients.some((tag) => wanted.recipients.includes(tag));
@@ -206,6 +220,9 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
   const score =
     interests.length * WEIGHTS.interest +
     lifestyle.length * WEIGHTS.lifestyle +
+    (related.length > 0 ? WEIGHTS.related : 0) +
+    // A small niche shop that fits an interest is where a "trafiony" gift usually is.
+    (row.shop_tier === "niche" && interests.length > 0 ? WEIGHTS.niche : 0) +
     (recipient ? WEIGHTS.recipient : 0) +
     styles.length * WEIGHTS.style +
     occasions.length * WEIGHTS.occasion +
@@ -213,17 +230,12 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
     priceBonus +
     (owned ? WEIGHTS.owned : 0) +
     random() * WEIGHTS.jitterMax;
-  return { row, tags, score, matched: { interests, styles, recipient, occasions }, level: 0 };
+  return { row, tags, score, matched: { interests, styles, recipient, occasions, related }, level: 0 };
 }
 
 const inBand = (row: RecommendPoolRow, range: { min: number; max: number }) => row.price_pln >= range.min && row.price_pln <= range.max;
 
-/**
- * Orders the pool by fallback level, then score. Level 1: ±15 % band, an interest match and (when styles are wanted)
- * a style match or two interests. Level 2: the same in the ±30 % band. Level 3: any interest match in the ±30 % band
- * (styles dropped). Level 4: the rest of the ±30 % band by popularity (clicks in 30 days), then score.
- * Level 5: the rest of the pool (any price up to the band's top).
- */
+/** Orders the pool by fallback level (see the file header), then score. */
 export function rankPool(rows: RecommendPoolRow[], wanted: Wanted, seed: string): Scored[] {
   const random = seededRandom(seed);
   const strict = band(wanted.budget, BAND_STRICT);
@@ -239,13 +251,14 @@ export function rankPool(rows: RecommendPoolRow[], wanted: Wanted, seed: string)
     if (interestHits > 0 && styleOk && inBand(item.row, strict)) item.level = 1;
     else if (interestHits > 0 && styleOk && inBand(item.row, wide)) item.level = 2;
     else if (interestHits > 0 && inBand(item.row, wide)) item.level = 3;
-    else if (inBand(item.row, wide)) item.level = 4;
-    else item.level = 5;
+    else if (item.matched.related.length > 0 && inBand(item.row, wide)) item.level = 4;
+    else if (inBand(item.row, wide)) item.level = 5;
+    else item.level = 6;
   }
   return scored.sort(
     (a, b) =>
       a.level - b.level ||
-      (a.level === 4 || a.level === 5 ? b.row.clicks_30d - a.row.clicks_30d : 0) ||
+      (a.level >= 5 ? (b.row.clicks_recipient_30d ?? 0) - (a.row.clicks_recipient_30d ?? 0) || b.row.clicks_30d - a.row.clicks_30d : 0) ||
       b.score - a.score ||
       a.row.id.localeCompare(b.row.id),
   );
@@ -309,7 +322,8 @@ export function reasonFor(item: Scored, wanted: Wanted): string {
   ];
   if (phrases.length > 0) return `Bo ${joinPhrases(phrases)}.`;
   const who = RECIPIENT_GENITIVE[wanted.recipients[0] ?? ""] ?? "bliskiej osoby";
-  if (item.level >= 4 && item.row.clicks_30d > 0) return `Często wybierany prezent, mieści się w Twoim budżecie.`;
+  if (item.level === 4) return "Pomysł blisko Twoich zainteresowań, w Twoim budżecie.";
+  if (item.level >= 5 && item.row.clicks_30d > 0) return `Często wybierany prezent, mieści się w Twoim budżecie.`;
   return `Sprawdzony pomysł na prezent dla ${who} w Twoim budżecie.`;
 }
 
@@ -354,10 +368,13 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
   const products = getRepos().products;
   const wide = band(wanted.budget, BAND_WIDE);
   const networkDomains = affiliateNetworkDomains();
-  let rows = await products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT });
+  // Products that share a wanted (or related) interest come first in the query, so a large pool never hides them.
+  const tags = [...wanted.interests, ...wanted.lifestyleInterests, ...(wanted.related ?? [])];
+  const recipient = wanted.recipients[0];
+  let rows = await products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
   let ranked = rankPool(rows, wanted, seed);
   if (ranked.length < TOP_N) {
-    rows = await products.recommendPool({ minPrice: 0, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT });
+    rows = await products.recommendPool({ minPrice: 0, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
     ranked = rankPool(rows, wanted, seed);
   }
   const top = pickDiverse(ranked);

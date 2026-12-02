@@ -200,6 +200,8 @@ export type RecommendPoolRow = Pick<
   clicks_30d: number;
   /** Tier of the product's shop (allowed_shops.tier); null for affiliate network hosts. */
   shop_tier?: ShopTier | null;
+  /** Clicks in 30 days on results for the same recipient (when the query named one). */
+  clicks_recipient_30d?: number;
 };
 
 export type QuizStartRow = {
@@ -389,7 +391,7 @@ export type Database = {
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
       record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
       recommend_pool: {
-        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[] };
+        Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[]; p_recipient?: string };
         Returns: RecommendPoolRow[];
       };
     };

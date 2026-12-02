@@ -79,16 +79,19 @@ alter table public.catalog_runs enable row level security;
 -- ---------------------------------------------------------------------------
 --   - p_tags (optional): products sharing a tag with it come first, so a large pool does not push the wanted interests
 --     out of the p_limit window; the rest is a stable pseudo-random sample (never ordered by commission).
+--   - p_recipient (optional): clicks_recipient_30d counts the clicks of results for that recipient (the "bestsellers" of the last fallback).
 --   - shop_tier: the allowed shop's tier, for the niche-shop bonus of lib/recommend/score.ts.
 --   - a crawled product without any tag is not offered (it waits for a map entry, status pending).
 drop function if exists public.recommend_pool(numeric, numeric, text[], integer);
+drop function if exists public.recommend_pool(numeric, numeric, text[], integer, text[]);
 
 create or replace function public.recommend_pool(
   p_min_price numeric,
   p_max_price numeric,
   p_network_domains text[],
   p_limit integer default 1500,
-  p_tags text[] default null
+  p_tags text[] default null,
+  p_recipient text default null
 )
 returns table (
   id uuid,
@@ -109,7 +112,8 @@ returns table (
   gender text,
   tagged_at timestamptz,
   clicks_30d integer,
-  shop_tier text
+  shop_tier text,
+  clicks_recipient_30d integer
 )
 language sql
 stable
@@ -122,8 +126,10 @@ as $$
     select lower(d), null from unnest(coalesce(p_network_domains, '{}'::text[])) as d
   ),
   popular as (
-    select k.product_id, count(*)::integer as n
+    select k.product_id, count(*)::integer as n,
+           (count(*) filter (where p_recipient is not null and r.recipient = p_recipient))::integer as n_recipient
     from public.clicks k
+    left join public.results r on r.id = k.result_id
     where k.product_id is not null and k.created_at > now() - interval '30 days'
     group by k.product_id
   ),
@@ -140,7 +146,8 @@ as $$
   select p.id, p.name, p.price_pln, p.merchant, p.category, p.tags, p.recipients, p.gift_types, p.lifestyles,
          p.network, p.status, p.affiliate_url, p.rec_tags, p.age_min, p.age_max, p.gender, p.tagged_at,
          coalesce(c.n, 0) as clicks_30d,
-         (select s.tier from shops s where p.host = s.domain or p.host like '%.' || s.domain order by s.tier nulls last limit 1) as shop_tier
+         (select s.tier from shops s where p.host = s.domain or p.host like '%.' || s.domain order by s.tier nulls last limit 1) as shop_tier,
+         coalesce(c.n_recipient, 0) as clicks_recipient_30d
   from pool p
   left join popular c on c.product_id = p.id
   where p.host is not null
@@ -151,5 +158,5 @@ as $$
   limit greatest(1, least(p_limit, 3000));
 $$;
 
-revoke execute on function public.recommend_pool(numeric, numeric, text[], integer, text[]) from public, anon, authenticated;
-grant execute on function public.recommend_pool(numeric, numeric, text[], integer, text[]) to service_role;
+revoke execute on function public.recommend_pool(numeric, numeric, text[], integer, text[], text) from public, anon, authenticated;
+grant execute on function public.recommend_pool(numeric, numeric, text[], integer, text[], text) to service_role;

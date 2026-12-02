@@ -442,16 +442,17 @@ export function createRealRepos(): Repos {
         if (error) fail("Candidate query", error);
         return data;
       },
-      async recommendPool({ minPrice, maxPrice, networkDomains, limit, tags }) {
+      async recommendPool({ minPrice, maxPrice, networkDomains, limit, tags, recipient }) {
         const { data, error } = await db().rpc("recommend_pool", {
           p_min_price: minPrice,
           p_max_price: maxPrice,
           p_network_domains: [...networkDomains],
           p_limit: limit,
           ...(tags && tags.length > 0 ? { p_tags: [...tags] } : {}),
+          ...(recipient ? { p_recipient: recipient } : {}),
         });
         if (error) fail("Recommendation pool query", error);
-        return (data ?? []).map((row) => ({ ...row, price_pln: Number(row.price_pln), clicks_30d: Number(row.clicks_30d) }));
+        return (data ?? []).map((row) => ({ ...row, price_pln: Number(row.price_pln), clicks_30d: Number(row.clicks_30d), clicks_recipient_30d: Number(row.clicks_recipient_30d ?? 0) }));
       },
       async getByIds(ids) {
         if (ids.length === 0) return [];

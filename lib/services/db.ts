@@ -54,6 +54,8 @@ export type RecommendPoolQuery = {
   maxPrice: number;
   /** Products with one of these tags come first, so a large pool does not push the wanted interests out of the limit. */
   tags?: readonly string[];
+  /** Quiz recipient: the pool also counts clicks of results for this recipient (bestsellers fallback). */
+  recipient?: string;
   /** Affiliate network hosts allowed besides allowed_shops (lib/outbound.ts affiliateNetworkDomains()). */
   networkDomains: readonly string[];
   limit: number;
