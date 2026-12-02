@@ -6,6 +6,7 @@ import path from "node:path";
 
 const FILES = [
   "lib/search/core.ts",
+  "lib/ai/cost.ts",
   "lib/catalog-check/extract.ts",
   "lib/catalog-check/robots.ts",
   "lib/catalog-check/check.ts",

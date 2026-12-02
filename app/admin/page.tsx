@@ -336,7 +336,7 @@ function Dashboard({ stats, health, period }: { stats: AdminStats; health: Catal
         <p className="text-xs text-muted-foreground">
           {`Tokeny: ${num.format(stats.ai.tokens.input)} wejściowych, ${num.format(stats.ai.tokens.output)} wyjściowych · ` +
             `wyszukiwania: ${num.format(stats.ai.webSearches)} · pobrania stron: ${num.format(stats.ai.webFetches)} · ` +
-            `ceny: $${AI_PRICES.inputPerMTok} / $${AI_PRICES.outputPerMTok} za mln tokenów, $${AI_PRICES.perWebSearch} za wyszukiwanie · ` +
+            `ceny: $${AI_PRICES.inputPerMTok} / $${AI_PRICES.outputPerMTok} za mln tokenów (zapytania ponad ${num.format(AI_PRICES.longPromptTokens)} tokenów: $${AI_PRICES.longInputPerMTok} / $${AI_PRICES.longOutputPerMTok}), $${AI_PRICES.perWebSearch} za wyszukiwanie · ` +
             `kurs USD/PLN ${dec(stats.ai.usdPlnRate, 4)} (USD_PLN_RATE)`}
         </p>
       </Section>

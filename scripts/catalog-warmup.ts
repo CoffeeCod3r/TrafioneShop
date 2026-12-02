@@ -153,7 +153,7 @@ try {
   await repos.aiUsage.createMany(
     usage
       .filter((entry) => entry.inputTokens > 0 || entry.outputTokens > 0)
-      .map((entry) => ({ result_id: null, step: entry.step, model: entry.model, input_tokens: entry.inputTokens, output_tokens: entry.outputTokens, web_searches: entry.webSearches ?? 0, web_fetches: entry.webFetches ?? 0 })),
+      .map((entry) => ({ result_id: null, step: entry.step, model: entry.model, input_tokens: entry.inputTokens, output_tokens: entry.outputTokens, web_searches: entry.webSearches ?? 0, web_fetches: entry.webFetches ?? 0, cost_usd: entry.costUsd ?? null })),
   );
   const healthyAfter = current.filter((row) => row.healthy).length;
   await repos.catalog.updateRun(run.id, {

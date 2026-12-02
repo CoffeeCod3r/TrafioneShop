@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 import { getAnthropic } from "@/lib/ai/anthropic";
+import { messageCostUsd, promptTokens } from "@/lib/ai/cost";
 import type { Photo, UsageEntry } from "@/lib/services/ai";
 import { CHILD_PHOTO_NOTICE, type ProfileResult, type StyleProfile } from "@/lib/analyze/schema";
 import { getEnv } from "@/lib/env";
@@ -74,8 +75,9 @@ async function callModel(answers: QuizAnswers, photo: Photo | null, usage: Usage
   usage.push({
     step: "profile",
     model: message.model ?? model,
-    inputTokens: message.usage.input_tokens,
+    inputTokens: promptTokens(message.usage),
     outputTokens: message.usage.output_tokens,
+    costUsd: messageCostUsd(message.usage),
   });
 
   const toolUse = message.content.find(

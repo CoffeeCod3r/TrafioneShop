@@ -584,6 +584,7 @@ export function createDemoRepos(): Repos {
               output_tokens: 0,
               web_searches: 0,
               web_fetches: 0,
+              cost_usd: null,
               ...row,
             });
           }

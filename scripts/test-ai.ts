@@ -256,8 +256,10 @@ const PERSONAS: Persona[] = [
 // Helpers: app calls, database, checks
 // ---------------------------------------------------------------------------
 
+// A fresh private /16 per run: the free-web limit (3 per IP per day) must not carry over from earlier runs today.
+const ipBase = `10.${10 + Math.floor(Math.random() * 240)}`;
 let ipCounter = 10;
-const nextIp = () => `10.99.${Math.floor(ipCounter / 250)}.${ipCounter++ % 250}`;
+const nextIp = () => `${ipBase}.${Math.floor(ipCounter / 250)}.${ipCounter++ % 250}`;
 
 type AnalyzeResult = { resultId: string; profile: { styleProfile: string; tags: string[]; avoid: string[] }; searching?: boolean; source: string };
 
@@ -293,9 +295,9 @@ async function loadResult(id: string): Promise<ResultDb> {
   return data as unknown as ResultDb;
 }
 
-type UsageRow = { step: string; input_tokens: number; output_tokens: number; web_searches: number; web_fetches: number };
+type UsageRow = { step: string; input_tokens: number; output_tokens: number; web_searches: number; web_fetches: number; cost_usd: number | string | null };
 async function usageOf(resultId: string): Promise<UsageRow[]> {
-  const { data } = await db.from("ai_usage").select("step, input_tokens, output_tokens, web_searches, web_fetches").eq("result_id", resultId);
+  const { data } = await db.from("ai_usage").select("step, input_tokens, output_tokens, web_searches, web_fetches, cost_usd").eq("result_id", resultId);
   return (data ?? []) as UsageRow[];
 }
 const costPln = (usage: UsageRow[]) => usage.reduce((sum, row) => sum + usageCostUsd(row), 0) * USD_PLN;

@@ -15,7 +15,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import { usageCostUsd } from "../ai/cost.ts";
+import { messageCostUsd, promptTokens, usageCostUsd } from "../ai/cost.ts";
 import { checkUrl, type CheckDeps } from "../catalog-check/check.ts";
 import type { Polite } from "../catalog-check/polite.ts";
 import { externalIdForUrl, type UsageEntry } from "../search/core.ts";
@@ -198,8 +198,9 @@ export async function findProductsForCell(client: Anthropic, model: string, cell
   });
   const count = (message: Anthropic.Message) => {
     usage.model = message.model ?? model;
-    usage.inputTokens += message.usage.input_tokens;
+    usage.inputTokens += promptTokens(message.usage);
     usage.outputTokens += message.usage.output_tokens;
+    usage.costUsd = (usage.costUsd ?? 0) + messageCostUsd(message.usage);
     usage.webSearches = (usage.webSearches ?? 0) + (message.usage.server_tool_use?.web_search_requests ?? 0);
   };
   const readSave = (message: Anthropic.Message) => {
@@ -414,8 +415,9 @@ export async function tagProducts(
         { timeout: REQUEST_TIMEOUT_MS },
       );
       usage.model = message.model ?? model;
-      usage.inputTokens += message.usage.input_tokens;
+      usage.inputTokens += promptTokens(message.usage);
       usage.outputTokens += message.usage.output_tokens;
+      usage.costUsd = (usage.costUsd ?? 0) + messageCostUsd(message.usage);
       const call = message.content.find((block): block is Anthropic.ToolUseBlock => block.type === "tool_use");
       const parsed = tagsSchema.safeParse(call?.input);
       if (!parsed.success) continue;
@@ -440,7 +442,7 @@ export async function tagProducts(
 
 export function costUsd(entries: UsageEntry[]): number {
   return entries.reduce(
-    (sum, entry) => sum + usageCostUsd({ input_tokens: entry.inputTokens, output_tokens: entry.outputTokens, web_searches: entry.webSearches ?? 0 }),
+    (sum, entry) => sum + usageCostUsd({ input_tokens: entry.inputTokens, output_tokens: entry.outputTokens, web_searches: entry.webSearches ?? 0, cost_usd: entry.costUsd }),
     0,
   );
 }

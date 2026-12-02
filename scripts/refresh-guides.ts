@@ -126,6 +126,7 @@ async function refreshGuide(guide: Guide): Promise<"updated" | "kept" | "dry-run
         output_tokens: entry.outputTokens,
         web_searches: entry.webSearches ?? 0,
         web_fetches: entry.webFetches ?? 0,
+        cost_usd: entry.costUsd ?? null,
       })),
     );
   }

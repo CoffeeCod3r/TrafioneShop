@@ -9,6 +9,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
+import { messageCostUsd, promptTokens } from "../ai/cost.ts";
 import type { AiUsageStep, AllowedShopRow } from "../db.ts";
 import type { Json, ResultRow } from "../db.ts";
 import {
@@ -69,6 +70,8 @@ export type UsageEntry = {
   outputTokens: number;
   webSearches?: number;
   webFetches?: number;
+  /** Exact cost summed per request (lib/ai/cost.ts messageCostUsd); stored as ai_usage.cost_usd. */
+  costUsd?: number;
 };
 
 export type WebSearchInput = {
@@ -291,6 +294,36 @@ export function verifyWebPicks(
 
 /** Continuations after pause_turn (server tools hit the per-request iteration limit). */
 const MAX_CONTINUATIONS = 6;
+/** Max tokens of one fetched page kept in the conversation. */
+export const FETCH_CONTENT_TOKENS = 12_000;
+
+/**
+ * Prompt caching: a breakpoint on the system prompt and one on the last cacheable block of the conversation, so
+ * each continuation reads the earlier turns from the cache (0.1x) instead of paying for them again. Markers are
+ * set on copies per request (moving cache_control does not count as a history edit for thinking blocks).
+ */
+const CACHEABLE_BLOCKS = new Set(["text", "tool_use", "tool_result", "server_tool_use", "web_search_tool_result", "web_fetch_tool_result"]);
+function withCacheBreakpoint(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
+  const last = messages[messages.length - 1];
+  if (!last || last.role === "system") return messages;
+  const marker = { type: "ephemeral" as const };
+  const blocks: Anthropic.ContentBlockParam[] =
+    typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...(last.content as Anthropic.ContentBlockParam[])];
+  for (let index = blocks.length - 1; index >= 0; index--) {
+    const block = blocks[index];
+    if (!CACHEABLE_BLOCKS.has(block.type)) continue;
+    if (block.type === "text" && !block.text) continue;
+    blocks[index] = { ...block, cache_control: marker } as Anthropic.ContentBlockParam;
+    return [...messages.slice(0, -1), { role: last.role, content: blocks } as Anthropic.MessageParam];
+  }
+  return messages;
+}
+
+function addMessageUsage(entry: UsageEntry, usage: Anthropic.Usage): void {
+  entry.inputTokens += promptTokens(usage);
+  entry.outputTokens += usage.output_tokens;
+  entry.costUsd = (entry.costUsd ?? 0) + messageCostUsd(usage);
+}
 /** Server tools make single requests slow; this overrides the client's default timeout. */
 const REQUEST_TIMEOUT_MS = 120_000;
 
@@ -372,9 +405,10 @@ export async function searchWebWithClaude(
   if (domains.length === 0) throw new Error("No active allowed shops");
   const paid = input.kind === "paid";
 
-  // max_uses applies to ONE request, and every pause_turn continuation is a new request. So the tools are built
-  // per request from what is left of the run's budget (never below 1: the tools must stay declared because the
-  // earlier turns in the conversation used them), otherwise a run could use several times the limit.
+  // The tools must stay byte-identical for the whole conversation: thinking blocks are bound to the prefix
+  // (system + tools + earlier messages), and a changed max_uses makes the API reject the replayed blocks
+  // ("Invalid signature ... bound to a different conversation"). max_uses applies to ONE request, so the run's
+  // budget is enforced by the loop below: no pause_turn continuation once the searches or fetches are used up.
   const buildTools = (searchesLeft: number, fetchesLeft: number): Anthropic.ToolUnion[] => [
     {
       type: "web_search_20260318",
@@ -392,7 +426,9 @@ export async function searchWebWithClaude(
       max_uses: Math.max(1, fetchesLeft),
       allowed_domains: domains,
       allowed_callers: ["direct"],
-      max_content_tokens: 12_000,
+      // Price and availability sit near the top of a product page; every fetched token is resent on each later
+      // request of the run, so a smaller page cut is the biggest cost lever.
+      max_content_tokens: FETCH_CONTENT_TOKENS,
       // Keep fetch result blocks in the response: they are our proof that a page was opened.
       response_inclusion: "full",
     },
@@ -404,11 +440,13 @@ export async function searchWebWithClaude(
     maxFetches: input.maxFetches,
     paid,
   });
+  const tools = buildTools(input.maxSearches, input.maxFetches);
+  const cachedSystem: Anthropic.TextBlockParam[] = [{ type: "text", text: system, cache_control: { type: "ephemeral" } }];
 
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage(input) }];
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: [{ type: "text", text: buildUserMessage(input) }] }];
   const fetchedPages: FetchedPage[] = [];
   const step: AiUsageStep = paid ? "web_search" : "free_web_search";
-  const usage: UsageEntry = { step, model, inputTokens: 0, outputTokens: 0, webSearches: 0, webFetches: 0 };
+  const usage: UsageEntry = { step, model, inputTokens: 0, outputTokens: 0, webSearches: 0, webFetches: 0, costUsd: 0 };
   let picks: RawWebPick[] = [];
   let summary: string | null = null;
   let stopReason: string | null = null;
@@ -418,22 +456,23 @@ export async function searchWebWithClaude(
       {
         model,
         max_tokens: input.maxTokens ?? SEARCH_LIMITS[input.kind].maxTokens,
-        system,
-        tools: buildTools(input.maxSearches - (usage.webSearches ?? 0), input.maxFetches - (usage.webFetches ?? 0)),
-        messages,
+        system: cachedSystem,
+        tools,
+        messages: withCacheBreakpoint(messages),
       },
       { timeout: REQUEST_TIMEOUT_MS },
     );
 
     usage.model = message.model ?? model;
-    usage.inputTokens += message.usage.input_tokens;
-    usage.outputTokens += message.usage.output_tokens;
+    addMessageUsage(usage, message.usage);
     usage.webSearches = (usage.webSearches ?? 0) + (message.usage.server_tool_use?.web_search_requests ?? 0);
     usage.webFetches = (usage.webFetches ?? 0) + (message.usage.server_tool_use?.web_fetch_requests ?? 0);
     collectFetchedPages(message.content, fetchedPages);
 
     stopReason = message.stop_reason ?? null;
-    if (message.stop_reason === "pause_turn") {
+    const budgetLeft =
+      (usage.webSearches ?? 0) < input.maxSearches && (usage.webFetches ?? 0) < input.maxFetches && request < MAX_CONTINUATIONS;
+    if (message.stop_reason === "pause_turn" && budgetLeft) {
       messages.push({ role: "assistant", content: message.content as Anthropic.ContentBlockParam[] });
       continue;
     }
@@ -453,22 +492,21 @@ export async function searchWebWithClaude(
       messages.push({ role: "assistant", content: kept.length > 0 ? kept : [{ type: "text", text: "(wyniki powyżej)" }] });
       messages.push({
         role: "user",
-        content: `Bez kolejnych wyszukiwań i pobrań: wywołaj teraz ${SAVE_WEB_PICKS_TOOL_NAME} z produktami ze stron, które otworzyłeś narzędziem web_fetch (cena i dostępność z tych stron). Jeśli żadna strona nie była stroną produktu, zapisz pustą listę.`,
+        content: [{ type: "text", text: `Bez kolejnych wyszukiwań i pobrań: wywołaj teraz ${SAVE_WEB_PICKS_TOOL_NAME} z produktami ze stron, które otworzyłeś narzędziem web_fetch (cena i dostępność z tych stron). Jeśli żadna strona nie była stroną produktu, zapisz pustą listę.` }],
       });
       for (let attempt = 1; attempt <= 2; attempt++) {
         const forced = await client.messages.create(
           {
             model,
             max_tokens: Math.max(input.maxTokens ?? SEARCH_LIMITS[input.kind].maxTokens, 4_000),
-            system,
-            tools: buildTools(1, 1),
+            system: cachedSystem,
+            tools,
             tool_choice: { type: "tool", name: SAVE_WEB_PICKS_TOOL_NAME },
-            messages,
+            messages: withCacheBreakpoint(messages),
           },
           { timeout: REQUEST_TIMEOUT_MS },
         );
-        usage.inputTokens += forced.usage.input_tokens;
-        usage.outputTokens += forced.usage.output_tokens;
+        addMessageUsage(usage, forced.usage);
         stopReason = `forced_save:${forced.stop_reason ?? "?"}`;
         const forcedSave = forced.content.find(
           (block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === SAVE_WEB_PICKS_TOOL_NAME,
@@ -526,8 +564,9 @@ export async function writeDedicationsWithClaude(
       usage.push({
         step: "dedications",
         model: message.model ?? model,
-        inputTokens: message.usage.input_tokens,
+        inputTokens: promptTokens(message.usage),
         outputTokens: message.usage.output_tokens,
+        costUsd: messageCostUsd(message.usage),
       });
       const toolUse = message.content.find(
         (block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === SAVE_DEDICATIONS_TOOL.name,
@@ -621,7 +660,14 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
         });
         verified = [...verified, ...found];
         summary ??= output.summary;
-        log("search.attempt", { kind: job.kind, attempt, raw: output.picks.length, verified: found.length });
+        log("search.attempt", {
+          kind: job.kind,
+          attempt,
+          raw: output.picks.length,
+          verified: found.length,
+          stop: output.stopReason ?? null,
+          costUsd: Number((output.usage[0]?.costUsd ?? 0).toFixed(4)),
+        });
       } catch (error) {
         log("search.error", { kind: job.kind, attempt, message: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
       }

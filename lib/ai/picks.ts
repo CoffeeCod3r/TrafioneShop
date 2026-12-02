@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 import { getAnthropic } from "@/lib/ai/anthropic";
+import { messageCostUsd, promptTokens } from "@/lib/ai/cost";
 import { formatAnswers } from "@/lib/ai/profile";
 import type { GiftPick, PicksResult, UsageEntry } from "@/lib/services/ai";
 import type { StyleProfile } from "@/lib/analyze/schema";
@@ -124,8 +125,9 @@ async function callModel(
   usage.push({
     step: "picks",
     model: message.model ?? model,
-    inputTokens: message.usage.input_tokens,
+    inputTokens: promptTokens(message.usage),
     outputTokens: message.usage.output_tokens,
+    costUsd: messageCostUsd(message.usage),
   });
 
   const toolUse = message.content.find(

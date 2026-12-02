@@ -239,6 +239,8 @@ export type AiUsageRow = {
   output_tokens: number;
   web_searches: number;
   web_fetches: number;
+  /** Exact cost summed per request (null on rows written before it existed). */
+  cost_usd: number | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -300,7 +302,7 @@ export type Database = {
       rate_limits: TableDef<RateLimitRow, "count">;
       ai_usage: TableDef<
         AiUsageRow,
-        "id" | "created_at" | "input_tokens" | "output_tokens" | "web_searches" | "web_fetches"
+        "id" | "created_at" | "input_tokens" | "output_tokens" | "web_searches" | "web_fetches" | "cost_usd"
       >;
     };
     Views: Record<never, never>;
