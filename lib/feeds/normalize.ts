@@ -94,6 +94,7 @@ export function normalizeProduct(raw: RawProduct, network: string, fallbackMerch
   if (!isHttpUrl(url)) return { ok: false, reason: "missing_link" };
 
   const category = cleanText(raw.category, 300);
+  const productUrl = raw.productUrl?.trim();
 
   return {
     ok: true,
@@ -108,6 +109,7 @@ export function normalizeProduct(raw: RawProduct, network: string, fallbackMerch
       tags: tagsForProduct(category, name),
       image_url: imageUrl,
       affiliate_url: url,
+      url: isHttpUrl(productUrl) ? productUrl.slice(0, 2000) : null,
       in_stock: raw.inStock ?? true,
     },
   };

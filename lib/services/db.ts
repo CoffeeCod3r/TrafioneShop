@@ -57,6 +57,8 @@ export type RecommendPoolQuery = {
 export type ProductsRepo = {
   upsertMany(rows: ProductUpsert[]): Promise<void>;
   listInStockExternalIds(network: string): Promise<string[]>;
+  /** In-stock products of one feed (external id starts with idPrefix), for the curated feed import. */
+  listInStockFeedProducts(network: string, idPrefix: string): Promise<{ external_id: string; name: string }[]>;
   markOutOfStock(network: string, externalIds: string[]): Promise<void>;
   /** In-stock products matching the query, highest price first (never ordered by commission; fit is ranked in code). */
   findCandidates(query: ProductCandidateQuery): Promise<ProductRow[]>;

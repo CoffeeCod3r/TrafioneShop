@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nokaut generator="webepartners">
+  <offers>
+    <offer>
+      <id><![CDATA[101]]></id>
+      <name><![CDATA[Zestaw do parzenia herbaty Gaiwan]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=101&amp;r=aHR0cHM6Ly9zaG9wLnBsLzEwMQ</url>
+      <image>https://img.webep1.pl/i/999/0/MTAx.jpg</image>
+      <price>129.00</price>
+      <category><![CDATA[Akcesoria > Zestawy do herbaty]]></category>
+      <availability>in_stock</availability>
+      <property name="ProductUrl">https://shop.pl/101</property>
+    </offer>
+    <offer>
+      <id><![CDATA[102]]></id>
+      <name><![CDATA[Zestaw do parzenia herbaty Gaiwan czerwony]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=102&amp;r=x</url>
+      <image>https://img.webep1.pl/i/999/0/MTAy.jpg</image>
+      <price>129.00</price>
+      <category><![CDATA[Akcesoria > Zestawy do herbaty]]></category>
+      <availability>5</availability>
+    </offer>
+    <offer>
+      <id><![CDATA[103]]></id>
+      <name><![CDATA[Uszczelka do czajnika]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=103&amp;r=x</url>
+      <image>https://img.webep1.pl/i/999/0/MTAz.jpg</image>
+      <price>45.00</price>
+      <category><![CDATA[Części]]></category>
+    </offer>
+    <offer>
+      <id><![CDATA[104]]></id>
+      <name><![CDATA[Kubek dla Taty z grawerem]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=104&amp;r=x</url>
+      <image>https://img.webep1.pl/i/999/0/MTA0.jpg</image>
+      <price>59.90</price>
+      <category><![CDATA[Prezenty]]></category>
+      <availability>out_of_stock</availability>
+    </offer>
+    <offer>
+      <id><![CDATA[105]]></id>
+      <name><![CDATA[Herbata zielona Sencha 50 g]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=105&amp;r=x</url>
+      <image>https://img.webep1.pl/i/999/0/MTA1.jpg</image>
+      <price>19.90</price>
+      <category><![CDATA[Herbaty]]></category>
+    </offer>
+    <offer>
+      <id><![CDATA[106]]></id>
+      <name><![CDATA[Czajnik żeliwny Tetsubin dla Taty]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=106&amp;r=x</url>
+      <image>https://img.webep1.pl/i/999/0/MTA2.jpg</image>
+      <price>289.00</price>
+      <category><![CDATA[Akcesoria > Czajniki]]></category>
+      <availability>in stock</availability>
+    </offer>
+    <offer>
+      <id><![CDATA[107]]></id>
+      <name><![CDATA[Zestaw herbat na Komunię]]></name>
+      <url>https://webep1.com/c/999/abc?fid=f1&amp;pid=107&amp;r=x</url>
+      <image>https://img.webep1.pl/i/999/0/MTA3.jpg</image>
+      <price>89.00</price>
+      <category><![CDATA[Zestawy]]></category>
+    </offer>
+  </offers>
+</nokaut>

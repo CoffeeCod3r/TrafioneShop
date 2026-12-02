@@ -1,9 +1,13 @@
 /**
- * Imports product feeds into the products table (Supabase, or the demo file when MOCK_MODE=true).
+ * Imports partner feeds into the products table (Supabase, or the demo file when MOCK_MODE=true).
+ * Shops and their selection rules live in lib/feeds/shops.ts; FEED_URLS (optional) adds plain feeds imported whole.
  *
- *   npm run import:feed                                   # all feeds from FEED_URLS
- *   npm run import:feed -- --dry-run                      # parse + validate only, no writes
+ *   npm run import:feed                                   # all shops (+ FEED_URLS)
+ *   npm run import:feed -- --dry-run                      # download, select and report; no writes
+ *   npm run import:feed -- --shop pakamera --dry-run      # one shop (name contains the text)
  *   npm run import:feed -- --file scripts/fixtures/sample-awin.csv --network awin --dry-run
+ *
+ * Awin shops need AWIN_API_KEY (the publisher key from Awin → Toolbox → Create-a-Feed); without it they are skipped.
  */
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
@@ -12,6 +16,7 @@ import { parseFeedSources } from "../lib/feeds/config.ts";
 import { decodeFeedBody } from "../lib/feeds/fetch.ts";
 import { runImport } from "../lib/feeds/import.ts";
 import { formatImportStats } from "../lib/feeds/report.ts";
+import { shopFeedSources } from "../lib/feeds/shops.ts";
 import type { ProductStore } from "../lib/feeds/store.ts";
 import type { FeedSource } from "../lib/feeds/types.ts";
 import { isRealService } from "../lib/mode.ts";
@@ -22,15 +27,19 @@ const { values } = parseArgs({
     "dry-run": { type: "boolean", default: false },
     file: { type: "string" },
     network: { type: "string" },
+    shop: { type: "string" },
   },
 });
 
 const dryRun = values["dry-run"] ?? false;
 
-/** Store that only reports, for --dry-run without a database. */
-const dryRunStore: ProductStore = {
+/** Store that reads nothing and writes nothing, for --file dry runs without a database. */
+const emptyStore: ProductStore = {
   async upsertMany() {},
   async listInStockExternalIds() {
+    return [];
+  },
+  async listInStockFeedProducts() {
     return [];
   },
   async markOutOfStock() {},
@@ -46,13 +55,17 @@ async function main() {
     sources = parseFeedSources(`${values.network}=https://local.file/${encodeURIComponent(filePath)}`);
     loadFeed = async () => decodeFeedBody(new Uint8Array(await readFile(filePath)));
   } else {
-    const feedUrls = process.env.FEED_URLS;
-    if (!feedUrls) throw new Error("FEED_URLS is not set. Fill it in .env.local or use --file.");
-    sources = parseFeedSources(feedUrls);
+    const shops = shopFeedSources({ awinApiKey: process.env.AWIN_API_KEY || undefined, only: values.shop });
+    for (const line of shops.skipped) console.log(`Pominięto: ${line}`);
+    sources = shops.sources;
+    if (process.env.FEED_URLS && !values.shop) sources.push(...parseFeedSources(process.env.FEED_URLS));
+    if (sources.length === 0) throw new Error("Brak feedów do importu (sprawdź --shop i AWIN_API_KEY).");
   }
 
-  if (!dryRun) console.log(`Target: ${isRealService("db") ? "Supabase" : "demo database file (MOCK_MODE=true)"}`);
-  const store = dryRun ? dryRunStore : getRepos().products;
+  const realDb = isRealService("db");
+  console.log(`Target: ${realDb ? "Supabase" : "demo database file (MOCK_MODE=true)"}${dryRun ? " – dry run, no writes" : ""}`);
+  // A dry run still reads what is stored (so the report shows what would be added), except for local test files.
+  const store = dryRun && values.file ? emptyStore : getRepos().products;
   const stats = await runImport({ sources, store, loadFeed, dryRun, log: (message) => console.log(message) });
 
   console.log("");
@@ -61,7 +74,7 @@ async function main() {
 
   // New feed products get recommendation tags right away (rules, then the AI batch when ANTHROPIC_API_KEY is set;
   // FEED_TAG_AI=0 turns the AI off). Whatever is left is picked up by catalog:tag / the nightly job.
-  if (!dryRun) {
+  if (!dryRun && stats.totals.upserted > 0) {
     const { runCatalogTag } = await import("../lib/recommend/tag-run.ts");
     const apiKey = process.env.FEED_TAG_AI === "0" ? undefined : process.env.ANTHROPIC_API_KEY;
     const Anthropic = apiKey ? (await import("@anthropic-ai/sdk")).default : null;

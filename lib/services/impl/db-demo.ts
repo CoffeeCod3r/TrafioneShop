@@ -344,6 +344,12 @@ export function createDemoRepos(): Repos {
         }),
       listInStockExternalIds: (network) =>
         read((data) => data.products.filter((p) => p.network === network && p.in_stock).map((p) => p.external_id)),
+      listInStockFeedProducts: (network, idPrefix) =>
+        read((data) =>
+          data.products
+            .filter((p) => p.network === network && p.in_stock && p.external_id.startsWith(idPrefix))
+            .map((p) => ({ external_id: p.external_id, name: p.name })),
+        ),
       markOutOfStock: (network, externalIds) =>
         write((data) => {
           const ids = new Set(externalIds);

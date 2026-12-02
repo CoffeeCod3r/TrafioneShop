@@ -154,7 +154,7 @@ export const CATEGORY_TAG_RULES: TagRule[] = [
   { keywords: ["torb", "torebk", "portfel", "plecaki miejskie"], tags: ["torby", "moda"] },
 
   { keywords: ["relaks", "masaz", "aromaterap", "dyfuzor"], tags: ["relaks"] },
-  { keywords: ["swiec", "swieczk"], tags: ["świece", "relaks"] },
+  { keywords: ["swieca", "swiece", "swiecy", "swieczk", "swiecami"], tags: ["świece", "relaks"] },
   { keywords: ["spa", "sauna", "zestaw do kapieli"], tags: ["spa", "relaks"] },
 
   { keywords: ["zwierz", "zoologi"], tags: ["zwierzęta"] },

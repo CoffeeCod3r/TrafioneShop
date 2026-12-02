@@ -267,6 +267,23 @@ export function createRealRepos(): Repos {
           if (data.length < PAGE_SIZE) return ids;
         }
       },
+      async listInStockFeedProducts(network, idPrefix) {
+        const rows: { external_id: string; name: string }[] = [];
+        const pattern = `${idPrefix.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+        for (let from = 0; ; from += PAGE_SIZE) {
+          const { data, error } = await db()
+            .from("products")
+            .select("external_id, name")
+            .eq("network", network)
+            .eq("in_stock", true)
+            .like("external_id", pattern)
+            .order("external_id")
+            .range(from, from + PAGE_SIZE - 1);
+          if (error) fail("Listing feed products", error);
+          rows.push(...data);
+          if (data.length < PAGE_SIZE) return rows;
+        }
+      },
       async markOutOfStock(network, externalIds) {
         for (let i = 0; i < externalIds.length; i += UPDATE_CHUNK) {
           const { error } = await db()

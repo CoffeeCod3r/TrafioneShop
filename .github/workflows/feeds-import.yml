@@ -1,0 +1,65 @@
+# Weekly import of partner feeds (scripts/import-feed.ts, shops and selection rules in lib/feeds/shops.ts):
+# adds new gift products up to each shop's quota, refreshes price/link/stock of stored ones, marks products that
+# left a shop's feed as unavailable, then tags new products (rules, then the capped AI batch).
+# Also runs when lib/feeds/shops.ts changes on main, so a newly added shop is imported right away.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions), never in code or logs:
+#   NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY,
+#   AWIN_API_KEY (Awin -> Toolbox -> Create-a-Feed; without it Awin shops are skipped)
+# Optional repository variables: TAG_MAX_COST_USD (default 0.50), ANTHROPIC_MODEL.
+name: Feeds import
+
+on:
+  schedule:
+    - cron: "17 1 * * 1" # Mondays 01:17 UTC, before the nightly catalog job
+  push:
+    branches: [main]
+    paths:
+      - "lib/feeds/shops.ts"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Na próbę: tylko raport, bez zapisu"
+        type: boolean
+        default: true
+      shop:
+        description: "Tylko sklepy, których nazwa zawiera ten tekst (puste = wszystkie)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-catalog
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Import feeds
+        run: |
+          ARGS=()
+          if [ "$DRY_RUN" = "1" ]; then ARGS+=(--dry-run); fi
+          if [ -n "$SHOP" ]; then ARGS+=(--shop "$SHOP"); fi
+          npm run import:feed -- "${ARGS[@]}"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          AWIN_API_KEY: ${{ secrets.AWIN_API_KEY }}
+          TAG_MAX_COST_USD: ${{ vars.TAG_MAX_COST_USD || '0.50' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
+          SHOP: ${{ github.event_name == 'workflow_dispatch' && inputs.shop || '' }}
+          # The script writes to the real database; MOCK_MODE only affects the app, not this job.
+          MOCK_MODE: "true"
+          REAL_DB: "true"

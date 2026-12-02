@@ -68,6 +68,16 @@ about the recipient and can optionally add a photo of them.
   `free_source='warm'`, label "Sprawdzone produkty z polskich sklepów" and the affiliate notice always shown.
   Tests: `npm run test:warmup`.
 
+- Partner feeds (`npm run import:feed`, `--dry-run`, `--shop <name>`; weekly GitHub Actions
+  `.github/workflows/feeds-import.yml`, also on changes to `lib/feeds/shops.ts`): shops, feed ids and per-shop
+  selection rules in `lib/feeds/shops.ts` (Awin key only in `AWIN_API_KEY`, never in the file). A feed is never
+  imported whole (`lib/feeds/curation.ts`): 40–500 PLN, in stock, global exclusions (kids, christening, erotic,
+  spare parts, supplements…) plus the shop's own, at least one quiz tag, colour/size variants collapsed, then a
+  spread over tags and prices up to the shop's `quota` (target size, products already stored count; no shop above
+  ~15% of the catalog). Stored products only get price/link/stock refreshed (never our tags); products that left a
+  shop's feed go out of stock, scoped to that shop's id prefix (`<merchant id>:`). The commission plays no part.
+  Tests: `npm run test:feeds`.
+
 ## Security (see SECURITY_AUDIT.md)
 - The repository is PUBLIC: never put real values in `.env.example` or any tracked file.
 - `proxy.ts` guards `/admin` and `/api/admin/*` (session 401, same Origin for non-GET 403); every admin route also checks

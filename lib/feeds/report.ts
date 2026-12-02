@@ -19,6 +19,13 @@ export function formatImportStats(stats: ImportStats): string {
         ` | parsed ${feed.parsed}, accepted ${feed.accepted}, duplicates ${feed.duplicates}, upserted ${feed.upserted}` +
         (rejected ? ` | rejected: ${rejected}` : ""),
     );
+    if (feed.curation) {
+      const c = feed.curation;
+      lines.push(
+        `    refreshed ${feed.refreshed ?? 0}, new ${c.selected} of ${c.kept} gift candidates ` +
+          `(skipped: price ${c.rejectedPrice}, rules ${c.rejectedRule}, kids ${c.rejectedKids}, no tag ${c.rejectedNoTag}, variants ${c.duplicates})`,
+      );
+    }
   }
   lines.push("");
   lines.push("Networks:");

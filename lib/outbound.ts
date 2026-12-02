@@ -4,7 +4,7 @@
  */
 
 /** Affiliate network and price-comparison hosts our stored links point to. Extend with AFFILIATE_NETWORK_DOMAINS. */
-export const DEFAULT_AFFILIATE_DOMAINS = ["awin1.com", "tradedoubler.com", "webep1.com", "ceneo.pl"] as const;
+export const DEFAULT_AFFILIATE_DOMAINS = ["awin1.com", "tradedoubler.com", "webep1.com", "webeh1.com", "ceneo.pl"] as const;
 
 function parseList(value: string | undefined): string[] {
   return (value ?? "")
