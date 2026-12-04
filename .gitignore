@@ -55,3 +55,6 @@ next-env.d.ts
 
 # skill symlinks created by `npx skills add` (absolute paths of this machine); the skills live in .agents/skills
 /.claude/skills/
+
+# Database copies (customer data): never commit
+/backups/

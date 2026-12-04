@@ -1,5 +1,6 @@
 import type { CatalogCheckRunRow, ProductRow, WarmResultRow } from "../../db.ts";
 import { FRESH_DAYS_BY_NETWORK } from "../../catalog-build/coverage.ts";
+import { isTestTraffic } from "../../mode.ts";
 import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos } from "../db.ts";
 import { getSupabase } from "./supabase.ts";
 
@@ -499,7 +500,7 @@ export function createRealRepos(): Repos {
         return data[0] ?? null;
       },
       async create(row) {
-        const { data, error } = await db().from("results").insert(row).select("*").single();
+        const { data, error } = await db().from("results").insert({ ...row, is_test: row.is_test ?? isTestTraffic() }).select("*").single();
         if (error) {
           const wrapped = new Error(`Saving result failed (${error.code ?? "unknown"})`) as Error & { code?: string };
           wrapped.code = error.code;
@@ -541,7 +542,7 @@ export function createRealRepos(): Repos {
           (from, to) =>
             db()
               .from("results")
-              .select("id, created_at, price_variant, paid_status, source, free_source")
+              .select("id, created_at, price_variant, paid_status, source, free_source, is_test")
               .gte("created_at", since)
               .order("created_at")
               .range(from, to),
@@ -552,7 +553,7 @@ export function createRealRepos(): Repos {
 
     clicks: {
       async create(row) {
-        const { data, error } = await db().from("clicks").insert(row).select("*").single();
+        const { data, error } = await db().from("clicks").insert({ ...row, is_test: row.is_test ?? isTestTraffic() }).select("*").single();
         if (error) fail("Saving click", error);
         return data;
       },
@@ -568,7 +569,10 @@ export function createRealRepos(): Repos {
       async createIfNew(row) {
         const { data, error } = await db()
           .from("purchases")
-          .upsert(row, { onConflict: "stripe_session_id", ignoreDuplicates: true })
+          .upsert(
+            { ...row, is_test: row.is_test ?? (isTestTraffic() || /^(cs_test_|demo_cs_)/.test(row.stripe_session_id)) },
+            { onConflict: "stripe_session_id", ignoreDuplicates: true },
+          )
           .select("*");
         if (error) fail("Saving purchase", error);
         if (data.length > 0) return { purchase: data[0], created: true };
@@ -668,7 +672,8 @@ export function createRealRepos(): Repos {
     aiUsage: {
       async createMany(rows) {
         if (rows.length === 0) return;
-        const { error } = await db().from("ai_usage").insert(rows);
+        const testTraffic = isTestTraffic();
+        const { error } = await db().from("ai_usage").insert(rows.map((row) => ({ ...row, is_test: row.is_test ?? testTraffic })));
         if (error) fail("Saving AI usage", error);
       },
       listSince(since) {

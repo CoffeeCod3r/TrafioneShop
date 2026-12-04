@@ -111,6 +111,10 @@ about the recipient and can optionally add a photo of them.
 - Internal endpoints compare `CRON_SECRET` with `lib/secret.ts` (timing-safe), 401 when missing.
 - CSP is Report-Only (`next.config.ts`; `CSP_ENFORCE=true` enforces it, which needs nonces or 'unsafe-inline' first).
 - Tests: `npm run test:security` (CI); with `BASE_URL=…` also HTTP checks against a running app.
+- Test data: `results`, `purchases`, `clicks`, `ai_usage` have `is_test` (set on insert by `isTestTraffic()` in `lib/mode.ts`:
+  MOCK_MODE, not the production deployment, a Stripe `_test_` key, or `TEST_RUN=1`); `/admin` statistics count only real rows,
+  the daily AI budget counts all. `npm run db:backup` (CSV in git-ignored `backups/`), `npm run db:cleanup-test` (dry-run;
+  `--confirm` deletes test rows, never `cs_live_` purchases; `ai_usage` rows are only flagged, never deleted).
 
 ## Stack
 - Next.js (App Router) + TypeScript + Tailwind + shadcn/ui

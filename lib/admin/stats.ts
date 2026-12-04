@@ -118,13 +118,22 @@ export type AdminStats = {
 export async function getAdminStats(period: Period): Promise<AdminStats> {
   const since = periodStart(period);
   const repos = getRepos();
-  const [results, clicks, purchases, usage, starts] = await Promise.all([
+  const [allResults, allClicks, allPurchases, allUsage, starts] = await Promise.all([
     repos.results.listForStats(since),
     repos.clicks.listSince(since),
     repos.purchases.listSince(since),
     repos.aiUsage.listSince(since),
     repos.quizStarts.listSince(since),
   ]);
+  // Only real traffic: rows flagged is_test (lib/mode.ts isTestTraffic) and rows of test results are left out.
+  // (The daily AI budget above still counts every row: test runs spend real money too.)
+  const testResults = new Set(allResults.filter((row) => row.is_test).map((row) => row.id));
+  const real = <T extends { is_test?: boolean; result_id?: string | null }>(row: T) =>
+    !row.is_test && !(row.result_id && testResults.has(row.result_id));
+  const results = allResults.filter((row) => !row.is_test);
+  const clicks = allClicks.filter(real);
+  const purchases = allPurchases.filter(real);
+  const usage = allUsage.filter(real);
 
   // Funnel
   const clicksBySource = { free: 0, share: 0, web: 0, "free-web": 0, "paid-web": 0, catalog: 0 } as Record<ClickRow["source"], number>;

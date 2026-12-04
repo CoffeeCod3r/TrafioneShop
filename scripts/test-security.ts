@@ -73,6 +73,30 @@ check(!JSON.stringify(details).includes("A1b2"), "szczegóły nie niosą pól ra
 check(describeErrorDetails(new Error("zwykły błąd")).stripeType === undefined, "zwykły błąd: bez pól Stripe");
 check(describeErrorDetails("tekst").errorName === "UnknownError", "nie-obiekt: UnknownError");
 
+console.log("\nRuch testowy (isTestTraffic)");
+{
+  const { isTestTraffic } = await import("../lib/mode.ts");
+  const saved = { ...process.env };
+  const set = (vars: Record<string, string | undefined>) => {
+    for (const [key, value] of Object.entries(vars)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  set({ MOCK_MODE: "false", TEST_RUN: undefined, CONTEXT: "production", VERCEL_ENV: undefined, DEPLOY_IS_PRODUCTION: undefined, STRIPE_SECRET_KEY: "rk_live_x" });
+  check(isTestTraffic() === false, "produkcja, klucz live: ruch prawdziwy");
+  set({ STRIPE_SECRET_KEY: "sk_test_x" });
+  check(isTestTraffic() === true, "klucz Stripe _test_: test");
+  set({ STRIPE_SECRET_KEY: "rk_live_x", CONTEXT: "deploy-preview" });
+  check(isTestTraffic() === true, "Deploy Preview: test");
+  set({ CONTEXT: "production", TEST_RUN: "1" });
+  check(isTestTraffic() === true, "TEST_RUN=1 (skrypty): test");
+  set({ TEST_RUN: undefined, MOCK_MODE: "true" });
+  check(isTestTraffic() === true, "MOCK_MODE: test");
+  for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+  Object.assign(process.env, saved);
+}
+
 console.log("\nSekrety (isSameSecret)");
 check(isSameSecret("a".repeat(40), "a".repeat(40)), "ten sam sekret – zgodny");
 check(!isSameSecret("a".repeat(39), "a".repeat(40)), "inna długość – niezgodny");
