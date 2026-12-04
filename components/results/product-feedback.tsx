@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 
+import { track } from "@/lib/analytics/client";
+
 const REASONS = [
   { code: "too_expensive", label: "Za drogie" },
   { code: "not_their_style", label: "Nie ten styl" },
@@ -27,6 +29,8 @@ export function ProductFeedback({ resultId, productId }: { resultId: string; pro
         body: JSON.stringify({ resultId, productId, vote, reason }),
       });
       if (!response.ok) throw new Error(String(response.status));
+      // Funnel event (only after analytics consent); no ids of the person, only the vote and the reason code.
+      track("feedback_vote", { vote, reason });
       return true;
     } catch {
       setStage("error");

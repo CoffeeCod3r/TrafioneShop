@@ -20,6 +20,7 @@ export type AnalyticsEvent =
   | "pack_redeemed"
   | "web_search_paid"
   | "web_search_refunded"
+  | "feedback_vote"
   | "subscribed";
 
 type Properties = Record<string, string | number | boolean | null>;

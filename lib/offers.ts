@@ -27,7 +27,7 @@ export type CheckoutOffer = Exclude<PurchaseOffer, "pack8">;
 export const CHECKOUT_OFFERS = ["single", "pack10"] as const satisfies readonly CheckoutOffer[];
 
 export const OFFERS: Record<PurchaseOffer, Offer> = {
-  single: { id: "single", checkoutName: "Więcej propozycji: 10 prezentów z całego internetu", searches: 1, regularGrosze: 499, promoGrosze: null },
+  single: { id: "single", checkoutName: "Więcej propozycji: 10 propozycji + 3 dedykacje", searches: 1, regularGrosze: 499, promoGrosze: null },
   pack10: {
     id: "pack10",
     checkoutName: "Więcej propozycji: pakiet na 10 osób",

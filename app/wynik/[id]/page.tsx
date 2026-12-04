@@ -165,7 +165,7 @@ async function ResultContent({ params, searchParams }: PageProps) {
 
       {justPaid && result.paid_status !== "ready" && result.paid_status !== "refunded" && (
         <p className="rounded-xl bg-secondary p-4 text-sm" role="status">
-          Dziękujemy za płatność! Właśnie szukamy prezentów w całym internecie, wyniki pojawią się poniżej.
+          Dziękujemy za płatność! Właśnie dobieramy 10 kolejnych propozycji i 3 dedykacje, wyniki pojawią się poniżej.
         </p>
       )}
 
