@@ -29,7 +29,8 @@ import {
 } from "@/lib/quiz/schema";
 import type { ProcessedPhoto } from "@/lib/photo/resize";
 import { submitQuiz, SubmitError } from "@/lib/quiz/submit";
-import { track } from "@/lib/analytics/client";
+import { featureFlag, track } from "@/lib/analytics/client";
+import { ACTIVE_EXPERIMENT, experimentLabel } from "@/lib/experiments";
 import { sourceFromParams } from "@/lib/attribution";
 import { ALLOWED_TAGS, type AllowedTag } from "@/lib/tags";
 import { cn } from "@/lib/utils";
@@ -157,7 +158,8 @@ export function QuizWizard({ demo = false }: QuizWizardProps) {
     setSubmitError(null);
     setSubmitting(true);
     try {
-      const response = await submitQuiz({ answers: result.data, photo, turnstileToken, source: sourceRef.current });
+      const experiment = ACTIVE_EXPERIMENT ? experimentLabel(ACTIVE_EXPERIMENT, featureFlag(ACTIVE_EXPERIMENT.key)) : null;
+      const response = await submitQuiz({ answers: result.data, photo, turnstileToken, source: sourceRef.current, experiment });
       // Never the description text itself, only whether one was given.
       track("quiz_completed", {
         has_photo: photo !== null,

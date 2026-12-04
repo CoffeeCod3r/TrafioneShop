@@ -97,6 +97,16 @@ console.log("\nRuch testowy (isTestTraffic)");
   Object.assign(process.env, saved);
 }
 
+console.log("\nTest A/B: etykieta wariantu (parseExperimentLabel)");
+{
+  const { parseExperimentLabel, experimentLabel } = await import("../lib/experiments.ts");
+  const exp = { key: "quiz-extra-questions", variants: ["control", "extra-4"] } as const;
+  check(experimentLabel(exp, "extra-4") === "quiz-extra-questions:extra-4", "znany wariant: etykieta");
+  check(parseExperimentLabel("quiz-extra-questions:extra-4", exp) === "quiz-extra-questions:extra-4", "serwer przyjmuje wariant aktywnego testu");
+  check(parseExperimentLabel("quiz-extra-questions:hack", exp) === null && parseExperimentLabel("inny:control", exp) === null, "obcy wariant lub test: odrzucony");
+  check(parseExperimentLabel("quiz-extra-questions:control", null) === null, "brak aktywnego testu: nic nie zapisujemy");
+}
+
 console.log("\nSekrety (isSameSecret)");
 check(isSameSecret("a".repeat(40), "a".repeat(40)), "ten sam sekret – zgodny");
 check(!isSameSecret("a".repeat(39), "a".repeat(40)), "inna długość – niezgodny");

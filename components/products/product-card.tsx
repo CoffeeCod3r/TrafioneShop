@@ -2,6 +2,7 @@ import Image from "next/image";
 import { BadgeCheck, ExternalLink, Repeat } from "lucide-react";
 
 import { TrackedLink } from "@/components/analytics/tracked-link";
+import { ProductFeedback } from "@/components/results/product-feedback";
 import { Button } from "@/components/ui/button";
 import { getIllustration } from "@/lib/illustrations";
 
@@ -36,6 +37,8 @@ export type ProductCardData = {
   id?: string;
   /** Delay of the reveal animation in ms (result page only). */
   revealDelayMs?: number;
+  /** Free result: shows "Trafione" / "Nie to" under the button (components/results/product-feedback.tsx). */
+  feedback?: { resultId: string; productId: string };
 };
 
 /**
@@ -121,6 +124,7 @@ export function ProductCard({ card }: { card: ProductCardData }) {
           )}
         </Button>
       </div>
+      {card.feedback && <ProductFeedback resultId={card.feedback.resultId} productId={card.feedback.productId} />}
     </li>
   );
 }

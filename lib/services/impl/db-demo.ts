@@ -6,6 +6,8 @@ import demoShops from "../../../data/demo-shops.json" with { type: "json" };
 import sampleProducts from "../../../data/sample-products.json" with { type: "json" };
 import type {
   AiUsageRow,
+  FeedbackRow,
+  ProductStatsRow,
   AllowedShopRow,
   CatalogCheckRunRow,
   CatalogRunRow,
@@ -45,6 +47,8 @@ type DemoData = {
   warm_results?: WarmResultRow[];
   price_history: PriceHistoryRow[];
   catalog_runs?: CatalogRunRow[];
+  feedback?: FeedbackRow[];
+  product_stats?: ProductStatsRow[];
 };
 
 export function demoDbPath(): string {
@@ -744,6 +748,29 @@ export function createDemoRepos(): Repos {
 
     allowedShops: {
       listActive: () => read((data) => data.allowed_shops.filter((shop) => shop.active)),
+    },
+
+    feedback: {
+      upsert: (row) =>
+        write((data) => {
+          data.feedback ??= [];
+          const existing = data.feedback.find((item) => item.result_id === row.result_id && item.product_id === row.product_id);
+          if (existing) Object.assign(existing, { vote: row.vote, reason: row.reason });
+          else data.feedback.push({ id: randomUUID(), created_at: now(), is_test: true, ...row });
+        }),
+      listSince: (since) => read((data) => (data.feedback ?? []).filter((item) => item.created_at >= since)),
+    },
+
+    productStats: {
+      listShown: (minImpressions) =>
+        read((data) =>
+          (data.product_stats ?? [])
+            .filter((row) => row.impressions >= minImpressions)
+            .map((row) => {
+              const product = data.products.find((item) => item.id === row.product_id);
+              return { ...row, name: product?.name ?? "?", merchant: product?.merchant ?? "?" };
+            }),
+        ),
     },
 
     aiUsage: {

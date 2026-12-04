@@ -21,6 +21,8 @@ export const analyzeRequestSchema = z.object({
   photo: analyzePhotoSchema.nullish(),
   /** Traffic source (utm_source or ref:<code>), see lib/attribution.ts. */
   source: z.string().regex(SOURCE_PATTERN).nullish(),
+  /** A/B variant label "<key>:<variant>" (lib/experiments.ts); checked against the active experiment on the server. */
+  experiment: z.string().max(62).nullish(),
 });
 
 export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;

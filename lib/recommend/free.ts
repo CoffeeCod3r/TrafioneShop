@@ -67,6 +67,8 @@ export async function runFreeAlgo(input: {
   answers: QuizAnswers;
   photo: Photo | null;
   source: string | null | undefined;
+  /** A/B variant label, already checked (lib/experiments.ts parseExperimentLabel). */
+  experiment?: string | null;
   /** Salted hash of the visitor's IP (rate limit of the AI path). */
   ipHash: string;
 }): Promise<FreeOutcome> {
@@ -90,6 +92,7 @@ export async function runFreeAlgo(input: {
           picks: remembered.product_ids.map((productId) => ({ productId, reason: reasons[productId] ?? "" })),
           summary: remembered.pick_summary,
           source,
+          experiment: input.experiment,
           freeSource: "cache",
           path: "ai_pick",
         });
@@ -118,6 +121,7 @@ export async function runFreeAlgo(input: {
     picks: result.picks,
     summary: result.summary,
     source,
+    experiment: input.experiment,
     freeSource: result.freeSource,
     path: result.path,
     // Only real AI picks are remembered (never a fallback, never with a photo).
