@@ -827,6 +827,20 @@ export function createDemoRepos(): Repos {
           row.count += 1;
           return true;
         }),
+      peek: (key, windowStart) =>
+        read((data) => data.rate_limits.find((item) => item.key === key && item.window_start === windowStart)?.count ?? 0),
+      reset: (key) =>
+        write((data) => {
+          data.rate_limits = data.rate_limits.filter((item) => item.key !== key);
+        }),
+      latestWindowStart: (key) =>
+        read((data) =>
+          data.rate_limits
+            .filter((item) => item.key === key)
+            .map((item) => item.window_start)
+            .sort()
+            .at(-1) ?? null,
+        ),
       deleteOlderThan: (isoDate) =>
         write((data) => {
           const before = data.rate_limits.length;

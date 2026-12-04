@@ -34,7 +34,7 @@ export default function AdminPage(props: PageProps) {
 
 async function AdminGate({ searchParams }: PageProps) {
   const session = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (!isValidAdminSession(session)) return <AdminLoginForm />;
+  if (!isValidAdminSession(session)) return <AdminLoginForm demo={isMockMode()} />;
 
   const query = await searchParams;
   const period: Period = PERIODS.some((p) => p.value === query.okres) ? (query.okres as Period) : "7d";

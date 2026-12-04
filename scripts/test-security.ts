@@ -144,6 +144,12 @@ if (base) {
     body: JSON.stringify({ password: "x" }),
   });
   check(loginCsrf.status === 403, `/api/admin/login z obcego Origin → 403 (${loginCsrf.status})`);
+  const loginNoCaptcha = await request("/api/admin/login", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ password: "x" }),
+  });
+  check(loginNoCaptcha.status === 400, `/api/admin/login bez Turnstile → 400 przed sprawdzeniem hasła (${loginNoCaptcha.status})`);
   const adminPage = await request("/admin");
   check((adminPage.headers.get("x-robots-tag") ?? "").includes("noindex"), "/admin ma X-Robots-Tag: noindex");
 
