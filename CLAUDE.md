@@ -111,8 +111,16 @@ about the recipient and can optionally add a photo of them.
 ## Security (see SECURITY_AUDIT.md)
 - The repository is PUBLIC: never put real values in `.env.example` or any tracked file.
 - `proxy.ts` guards `/admin` and `/api/admin/*` (session 401, same Origin for non-GET 403); every admin route also checks
-  on its own. Session cookie signed with `ADMIN_SESSION_SECRET` (fallback: key from `ADMIN_PASSWORD`), 12 h, login max
-  5 tries per IP per 15 min.
+  on its own. Session cookie (httpOnly, Secure, SameSite=Strict, 12 h) signed with HMAC; the key always includes the
+  SHA-256 of `ADMIN_PASSWORD` (plus `ADMIN_SESSION_SECRET` when set), so changing the password logs everyone out.
+- Admin login brute-force guard (`lib/admin/login.ts`, rows in `rate_limits` with salted IP hashes): max 5 FAILED tries
+  per IP per 15-min window (then 429 "Za dużo prób, spróbuj za 15 minut", a correct password included, until the window
+  ends; success clears the IP's counter); max 30 failed tries per hour from all IPs, then the login is locked for
+  everyone for 1 h; every failed answer takes >= 1 s; Turnstile (action `admin_login`) is verified BEFORE the password
+  (missing token 400); password compared with `timingSafeEqual` on SHA-256 of both values. Each failure logs
+  `admin_login_failed` (IP hash, time, never the typed password); 10+ failures in an hour send ONE e-mail per hour to
+  `ADMIN_ALERT_EMAIL`. In production an `ADMIN_PASSWORD` shorter than 24 characters disables the login (warning
+  `admin_login_weak_password`). /admin is noindex and excluded in robots.txt and the sitemap. Tests: `npm run test:admin-login` (CI).
 - `/go` redirects only to stored URLs on https hosts in `allowed_shops` or affiliate networks (`lib/outbound.ts`,
   `AFFILIATE_NETWORK_DOMAINS`). Server-side page fetches go through `lib/net-guard.ts` (no private hosts, https only).
 - Internal endpoints compare `CRON_SECRET` with `lib/secret.ts` (timing-safe), 401 when missing.

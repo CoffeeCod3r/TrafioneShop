@@ -26,3 +26,5 @@ jobs:
       - run: npm run lint
       - name: Security tests (no network, no real services)
         run: npm run test:security
+      - name: Admin login brute-force tests (demo database, no network)
+        run: npm run test:admin-login

@@ -175,6 +175,12 @@ export type AiUsageRepo = {
 export type RateLimitsRepo = {
   /** Atomically consumes one unit; false when the limit is reached. */
   consume(key: string, windowStart: string, limit: number): Promise<boolean>;
+  /** Current count of one window (0 when there is no row). Does not consume. */
+  peek(key: string, windowStart: string): Promise<number>;
+  /** Removes every window of the key (e.g. a successful admin login clears the failed attempts). */
+  reset(key: string): Promise<void>;
+  /** The newest window_start stored for the key, or null. */
+  latestWindowStart(key: string): Promise<string | null>;
   /** Housekeeping: removes old windows. Returns the number removed. */
   deleteOlderThan(isoDate: string): Promise<number>;
 };

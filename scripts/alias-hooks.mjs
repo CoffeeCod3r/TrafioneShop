@@ -19,5 +19,7 @@ export async function resolve(specifier, context, nextResolve) {
       if (/\.(ts|tsx)$/.test(candidate)) return nextResolve(pathToFileURL(candidate).href, context);
     }
   }
+  // Next.js subpath entry points (no "exports" map in its package.json): "next/server" -> "next/server.js".
+  if (/^next\/[a-z-]+$/.test(specifier)) return nextResolve(`${specifier}.js`, context);
   return nextResolve(specifier, context);
 }

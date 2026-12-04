@@ -753,6 +753,31 @@ export function createRealRepos(): Repos {
         if (error) fail("Rate limit check", error);
         return data === true;
       },
+      async peek(key, windowStart) {
+        const { data, error } = await db()
+          .from("rate_limits")
+          .select("count")
+          .eq("key", key)
+          .eq("window_start", windowStart)
+          .maybeSingle();
+        if (error) fail("Rate limit peek", error);
+        return data?.count ?? 0;
+      },
+      async reset(key) {
+        const { error } = await db().from("rate_limits").delete().eq("key", key);
+        if (error) fail("Rate limit reset", error);
+      },
+      async latestWindowStart(key) {
+        const { data, error } = await db()
+          .from("rate_limits")
+          .select("window_start")
+          .eq("key", key)
+          .order("window_start", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error) fail("Rate limit lookup", error);
+        return data ? new Date(data.window_start).toISOString() : null;
+      },
       async deleteOlderThan(isoDate) {
         const { data, error } = await db().from("rate_limits").delete().lt("window_start", isoDate).select("key");
         if (error) fail("Cleaning rate limits", error);

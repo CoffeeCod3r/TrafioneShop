@@ -77,6 +77,8 @@ const serviceSchema = z.object({
   ADMIN_PASSWORD: z.string().min(12),
   /** Optional key for signing the admin session cookie (falls back to a key derived from ADMIN_PASSWORD). */
   ADMIN_SESSION_SECRET: z.string().min(32).optional(),
+  /** Optional address for the admin login alert (10+ failed attempts in an hour). */
+  ADMIN_ALERT_EMAIL: z.email().optional(),
   FEED_URLS: feedSources,
 });
 
@@ -133,6 +135,11 @@ export function getEnv(): ServerEnv {
   }
   cached = { ...base.data, ...services.data, mockMode };
   return cached;
+}
+
+/** Tests only: forget the parsed environment so a changed process.env is read again. */
+export function resetEnvForTests(): void {
+  cached = undefined;
 }
 
 /**

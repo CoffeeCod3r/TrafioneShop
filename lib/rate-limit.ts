@@ -19,8 +19,6 @@ export const RATE_LIMITS = {
   subscribeEmail: { key: "subscribe_email", limitPerDay: 2 },
   /** Free "ai_pick" AI calls per IP: 5 per hour; above it the algorithm answers (lib/recommend). */
   aiPick: { key: "ai_pick", limitPerDay: 5, windowMinutes: 60 },
-  /** Admin password attempts: 5 per 15 minutes per IP. */
-  adminLogin: { key: "admin_login", limitPerDay: 5, windowMinutes: 15 },
 } as const satisfies Record<string, { key: string; limitPerDay: number; windowMinutes?: number }>;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
