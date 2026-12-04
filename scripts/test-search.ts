@@ -304,5 +304,15 @@ console.log("\nPakiet: wyszukiwanie z mniej niż 10 nie zużywa wyszukiwania");
   check((await repos.purchases.getById(ids.purchaseId))?.searches_left === 10, "powtórzone zgłoszenie błędu nie dolicza drugiego kredytu");
 }
 
+console.log("\nLinki partnerskie (deeplink)");
+{
+  const { toOutboundUrl, base64Url } = await import("../lib/search/core.ts");
+  const page = "https://www.chocobox.pl/show/225";
+  check(base64Url(page) === "aHR0cHM6Ly93d3cuY2hvY29ib3gucGwvc2hvdy8yMjU", "base64url bez dopełnienia, jak w linkach webePartners");
+  check(toOutboundUrl(page, { has_affiliate: true, deeplink_template: "https://webep1.com/c/535/x?fid=f&r={url_b64}" }) === "https://webep1.com/c/535/x?fid=f&r=aHR0cHM6Ly93d3cuY2hvY29ib3gucGwvc2hvdy8yMjU", "webePartners: {url_b64}");
+  check(toOutboundUrl(page, { has_affiliate: true, deeplink_template: "https://www.awin1.com/cread.php?awinmid=1&ued={url}" }).endsWith("ued=https%3A%2F%2Fwww.chocobox.pl%2Fshow%2F225"), "Awin: {url} zakodowany");
+  check(toOutboundUrl(page, { has_affiliate: false, deeplink_template: "https://x/{url}" }) === page, "sklep bez partnerstwa: adres bez zmian");
+}
+
 console.log(failed === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

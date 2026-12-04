@@ -4,8 +4,15 @@ Polish, mobile-first website that picks gifts in 60 seconds. The user answers 6 
 about the recipient and can optionally add a photo of them.
 
 ## Business model
-- FREE, `SOURCE_MODE` (env):
-  - `web` (now, until the affiliate networks accept the site): the AI searches trusted Polish shops with the same
+- FREE (default `FREE_ENGINE=algo`, `SOURCE_MODE=catalog` since 2026-12-04 when WebePartners/Awin accepted the site):
+  the algorithm takes catalog products first (partner feeds, price comparison: network ≠ `direct`) and products found
+  on the internet (`direct`) only when the catalog has too few matches (`preferCatalog` in `lib/recommend/score.ts`;
+  ranking stays neutral, the commission never enters it). Label "Z naszych sklepów partnerskich" only when every shown
+  product is a partner one. Feed products store our category from their tags (`lib/catalog/pool-category.ts`; the raw
+  feed category goes to `crawl_category`). Partner shops are in `allowed_shops` with `has_affiliate` + `deeplink_template`
+  (`{url}` Awin, `{url_b64}` WebePartners): `/go` and `/go/w` turn plain addresses in them into partner links.
+  Older modes, `SOURCE_MODE` (env):
+  - `web` (until 2026-12-04): the AI searches trusted Polish shops with the same
     web search as the paid one (`lib/search/core.ts`, prompt C with a product count): exactly 5 verified products,
     web_search max 4, web_fetch max 6. Label: "Wybrane przez AI z polskich sklepów". It runs in the background
     (Supabase Edge Function `supabase/functions/run-search`, `npm run edge:deploy`); the result starts as

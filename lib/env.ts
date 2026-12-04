@@ -35,7 +35,7 @@ const baseSchema = z.object({
     .refine((value) => value === "" || !Number.isNaN(Date.parse(value)), "Expected an ISO 8601 date")
     .optional(),
   /** "web" (AI searches the shops) or "catalog" (AI picks from the partner catalog). */
-  SOURCE_MODE: z.enum(["web", "catalog"]).default("web"),
+  SOURCE_MODE: z.enum(["web", "catalog"]).default("catalog"),
   /**
    * Free result engine. algo (default): algorithm first (lib/recommend), AI only for a photo or a description the
    * dictionary does not understand. legacy: the earlier flow (warm path, profile + web search / catalog picks).

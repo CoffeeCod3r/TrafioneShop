@@ -91,6 +91,8 @@ async function ResultContent({ params, searchParams }: PageProps) {
 
   const webSource = getSourceMode() === "web";
   const hasAffiliate = products.some((product) => product.affiliate);
+  // "Z naszych sklepów partnerskich" only when it is true for every product shown (otherwise the label would mislead).
+  const allPartners = products.length > 0 && products.every((product) => product.affiliate);
   // Ready result of a warmed-up combination: pool products, mostly partner links (Ceneo, Webepartners).
   // The algorithm-first paths (lib/recommend) also show checked pool products; ai_pick = the AI chose among them.
   const warmSource = ["warm", "algo", "algo_kw", "ai_pick", "ai_fallback", "ai_budget", "ai_limit"].includes(result.free_source ?? "");
@@ -129,13 +131,17 @@ async function ResultContent({ params, searchParams }: PageProps) {
       <section aria-labelledby="partner-picks" className="flex flex-col gap-3">
         <h2 id="partner-picks" className="text-2xl font-bold">
           {aiPicked
-            ? "Wybrane przez AI z polskich sklepów"
-            : warmSource
-              ? "Sprawdzone produkty z polskich sklepów"
-              : webSource
-                ? "Wybrane przez AI z polskich sklepów"
-                : hasAffiliate
-                  ? "Z naszych sklepów partnerskich"
+            ? allPartners
+              ? "Wybrane przez AI z naszych sklepów partnerskich"
+              : "Wybrane przez AI z polskich sklepów"
+            : allPartners
+              ? "Z naszych sklepów partnerskich"
+              : warmSource
+                ? hasAffiliate
+                  ? "Z naszych sklepów partnerskich i innych polskich sklepów"
+                  : "Sprawdzone produkty z polskich sklepów"
+                : webSource
+                  ? "Wybrane przez AI z polskich sklepów"
                   : "Sprawdzone produkty z polskich sklepów"}
         </h2>
         {(warmSource || !webSource || hasAffiliate) && (

@@ -269,6 +269,13 @@ for (let index = 0; index < 6; index++) allowed.push(await consumeRateLimit("aiP
 check(allowed.slice(0, 5).every(Boolean) && allowed[5] === false, "6. wywołanie w godzinie -> limit (algorytm)");
 check(await consumeRateLimit("aiPick", "inne-ip"), "inne IP ma własny limit");
 
+console.log("\nKatalog przed produktami z internetu");
+{
+  const item = (id: string, level: number, network: string) => ({ row: { id, network }, level }) as never;
+  const order = score.preferCatalog([item("web-match", 1, "direct"), item("cat-weak", 5, "webepartners"), item("cat-match", 2, "ceneo"), item("web-weak", 5, "direct")]).map((entry) => entry.row.id);
+  check(JSON.stringify(order) === JSON.stringify(["cat-match", "web-match", "cat-weak", "web-weak"]), `dopasowania z katalogu, potem z internetu, potem reszta (${order.join(", ")})`);
+}
+
 rmSync(tempDir, { recursive: true, force: true });
 console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

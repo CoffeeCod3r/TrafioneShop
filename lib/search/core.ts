@@ -217,12 +217,25 @@ export function isSameProduct(a: string, b: string): boolean {
   return short.length >= 12 && long.includes(short);
 }
 
-/** Affiliate deeplink for shops in our networks; otherwise the product URL itself. */
+/** base64url without padding (WebePartners' "r" parameter), for any Unicode in the address. */
+export function base64Url(value: string): string {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(value)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * Affiliate deeplink for shops in our networks; otherwise the product URL itself. The shop's template holds
+ * {url} (the address URL-encoded, e.g. Awin "ued") or {url_b64} (base64url, e.g. WebePartners "r").
+ */
 export function toOutboundUrl(url: string, shop: Pick<AllowedShopRow, "has_affiliate" | "deeplink_template">): string {
   // Demo links are local pages: no partner redirect.
   if (url.startsWith("/")) return url;
-  if (!shop.has_affiliate || !shop.deeplink_template?.includes("{url}")) return url;
-  return shop.deeplink_template.replace("{url}", encodeURIComponent(url));
+  const template = shop.deeplink_template;
+  if (!shop.has_affiliate || !template) return url;
+  if (template.includes("{url_b64}")) return template.replace("{url_b64}", base64Url(url));
+  if (template.includes("{url}")) return template.replace("{url}", encodeURIComponent(url));
+  return url;
 }
 
 export async function sha256Hex(value: string): Promise<string> {
