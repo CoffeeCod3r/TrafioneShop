@@ -67,14 +67,15 @@ export default function HowWeEarnPage() {
       <section className="flex flex-col gap-3">
         <h2>Jak wybieramy produkty</h2>
         <p>
-          Produkty wybiera algorytm, który nie dostaje informacji o tym, które sklepy są partnerskie ani ile wynosi
-          prowizja. Dopasowuje je do osoby: jej zainteresowań, stylu, okazji, opisu i budżetu. AI pomaga tylko przy
-          analizie zdjęcia lub opisu osoby i przy dedykacjach, a jego też nie informujemy o prowizjach.
+          Produkty wybiera algorytm, który dopasowuje je do osoby: jej zainteresowań, stylu, okazji, opisu i budżetu.
+          W darmowym wyniku najpierw sięgamy do katalogu sklepów, z którymi współpracujemy (ich produkty mają aktualne
+          ceny i dostępność z plików sklepów). Produkty z innych polskich sklepów pokazujemy, gdy w tym katalogu brakuje
+          dobrych dopasowań. Wysokość prowizji nie wpływa ani na wybór, ani na kolejność: algorytm jej nie zna.
         </p>
         <p>
-          To samo dotyczy płatnego wyszukiwania i każdego uzupełnienia wyniku: kolejność propozycji zależy od dopasowania do
-          osoby, a nie od wysokości prowizji. Część produktów w bazie pochodzi ze sklepów bez programu partnerskiego,
-          z których nie mamy żadnej prowizji.
+          AI pomaga tylko przy analizie zdjęcia lub opisu osoby i przy dedykacjach; nie przekazujemy mu, które sklepy są
+          partnerskie ani ile wynosi prowizja. Płatne wyszukiwanie wybiera z całej bazy, w tym ze sklepów bez programu
+          partnerskiego, z których nie mamy żadnej prowizji, a kolejność zależy wyłącznie od dopasowania do osoby.
         </p>
       </section>
 

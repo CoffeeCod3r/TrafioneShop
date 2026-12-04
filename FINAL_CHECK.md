@@ -42,7 +42,7 @@ Data: 2026-12-04/05 · gałąź `final-check` (od `main` c801d47) · bez prawdzi
 | D · ceny i oferta | 4,99 / 14,99 i „10 propozycji + 3 dedykacje, zwrot gdy mniej niż 10” są spójne w regulaminie, /jak-zarabiamy i na wyniku; Stripe po poprawce z tej gałęzi | OK po scaleniu | – |
 | D · oznaczenia | Linki `rel="sponsored"`, „Strona może zawierać linki partnerskie” w stopce, notka przy propozycjach partnerskich, opis roli AI w regulaminie, polityce i /o-nas | OK | – |
 | D · zdjęcie | Kod: zdjęcie nie trafia do logów, PostHoga, bazy ani pamięci podręcznej wyników (skrót z tagów profilu, nie ze zdjęcia); nie idzie do płatnego wyszukiwania | OK | – |
-| D · /jak-zarabiamy vs ranking | Strona: „algorytm nie dostaje informacji o tym, które sklepy są partnerskie”. Kod: `preferCatalog` najpierw bierze produkty z feedów sieci partnerskich (`network ≠ direct`), a produkty z internetu tylko przy braku dopasowań. Prowizja nie wpływa na ranking, ale **status partnera wpływa**, więc zdanie jest nieprawdziwe (ryzyko wprowadzenia w błąd) | BLOKER | Zmienić tekst (np. „Najpierw pokazujemy produkty z katalogów sklepów, z którymi współpracujemy, a gdy zabraknie dopasowań, produkty z innych polskich sklepów. Wysokość prowizji nie wpływa na wybór ani kolejność.”) albo wyłączyć `preferCatalog`. |
+| D · /jak-zarabiamy vs ranking | Strona: „algorytm nie dostaje informacji o tym, które sklepy są partnerskie”. Kod: `preferCatalog` najpierw bierze produkty z feedów sieci partnerskich (`network ≠ direct`), a produkty z internetu tylko przy braku dopasowań. Prowizja nie wpływa na ranking, ale **status partnera wpływa**, więc zdanie było nieprawdziwe. **Poprawione na tej gałęzi:** strona mówi teraz, że darmowy wynik najpierw sięga do katalogu sklepów partnerskich, a wysokość prowizji nie wpływa na wybór ani kolejność | OK po scaleniu | Scalić tę gałąź. |
 | E · Lighthouse | Nie zmierzono: limit API PageSpeed (429). Pomiary z przeglądarki: `/` TTFB 768 ms, LCP 1,65 s, CLS 0, 47 KB; `/quiz` LCP 0,80 s; wynik LCP 1,24 s, 27 KB | UWAGA | Puścić ręcznie pagespeed.web.dev (mobile) dla `/`, `/quiz` i jednego wyniku; cel ≥ 85. |
 | E · bezpieczeństwo | Nagłówki bezpieczeństwa obecne; CSP tylko Report-Only. `/admin` → logowanie, `/api/admin/*` → 401 | OK | CSP enforce po starcie (wymaga nonce). |
 | E · SEO / błędy | Sitemap (18 adresów), robots OK, własna strona 404, 0 błędów w konsoli na `/`, `/quiz` i wyniku, obrazy z alt, `lang="pl"` | OK | – |
@@ -55,7 +55,8 @@ Data: 2026-12-04/05 · gałąź `final-check` (od `main` c801d47) · bez prawdzi
 
 1. `lib/offers.ts`: nazwa pozycji w Stripe Checkout „Więcej propozycji: 10 propozycji + 3 dedykacje” (bez „z całego internetu”). Cena i logika płatności bez zmian.
 2. `app/wynik/[id]/page.tsx`: podziękowanie po płatności bez „szukamy w całym internecie”.
-3. `components/results/product-feedback.tsx`, `lib/analytics/client.ts`: zdarzenie `feedback_vote` z polami `vote` i `reason` (tylko po zgodzie na analitykę, bez identyfikatorów osoby).
+3. `app/jak-zarabiamy/page.tsx`: opis wyboru produktów zgodny z kodem (najpierw katalog partnerów w darmowym wyniku, prowizja bez wpływu).
+4. `components/results/product-feedback.tsx`, `lib/analytics/client.ts`: zdarzenie `feedback_vote` z polami `vote` i `reason` (tylko po zgodzie na analitykę, bez identyfikatorów osoby).
 
 Typecheck i lint: bez błędów.
 
@@ -68,12 +69,11 @@ npm run catalog:verify -- --only-stale
 npm run coverage:report
 ```
 
-## Werdykt: **NO-GO** (do poniedziałku da się zamienić na GO)
+## Werdykt: **NO-GO** (zostaje jeden bloker: `PAID_WEB_SEARCH` w Netlify; po nim i po scaleniu tej gałęzi: GO)
 
 Do zrobienia przed poniedziałkiem:
 
-1. **/jak-zarabiamy**: poprawić zdanie o tym, że algorytm nie zna sklepów partnerskich (albo wyłączyć `preferCatalog`).
-2. **Netlify**: `PAID_WEB_SEARCH=false` w produkcji, redeploy i jedno płatne wyszukiwanie testowe (ręcznie).
-3. **Scalić `final-check`**: nazwa w Stripe, podziękowanie, `feedback_vote`. Potem sprawdzić, czy deploy jest opublikowany.
-4. **Lighthouse mobile** dla `/`, `/quiz` i wyniku (pagespeed.web.dev), cel ≥ 85.
-5. **Oferta w reklamie**: nie obiecywać „Pakietu Święta ważnego do 31.12”, dopóki go nie ma (albo go zbudować), i zdecydować o paśmie budżetu (+15%) przy etykiecie „do X zł”.
+1. **Netlify**: `PAID_WEB_SEARCH=false` w produkcji, redeploy i jedno płatne wyszukiwanie testowe (ręcznie).
+2. **Scalić `final-check`**: nazwa w Stripe, podziękowanie, tekst /jak-zarabiamy, `feedback_vote`. Potem sprawdzić, czy deploy jest opublikowany.
+3. **Lighthouse mobile** dla `/`, `/quiz` i wyniku (pagespeed.web.dev), cel ≥ 85.
+4. **Oferta w reklamie**: nie obiecywać „Pakietu Święta ważnego do 31.12”, dopóki go nie ma (albo go zbudować), i zdecydować o paśmie budżetu (+15%) przy etykiecie „do X zł”.
