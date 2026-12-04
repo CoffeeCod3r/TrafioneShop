@@ -1,9 +1,18 @@
 import { describeError, logEvent } from "@/lib/log";
-import { affiliateNetworkDomains, safeOutboundUrl } from "@/lib/outbound";
+import { affiliateNetworkDomains, hostMatches, safeOutboundUrl } from "@/lib/outbound";
 import { webPickSchema } from "@/lib/paid/schema";
+import { toOutboundUrl } from "@/lib/search/core";
 import { getRepos } from "@/lib/services/db";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
 
 /**
  * GET /go/w/[resultId]/[index] – outbound link for a paid web pick.
@@ -29,7 +38,15 @@ export async function GET(
   if (!result || (result.paid_status !== "ready" && result.paid_status !== "refunded") || !pick.success) return Response.redirect(home, 302);
 
   const shops = await repos.allowedShops.listActive().catch(() => []);
-  const target = safeOutboundUrl(pick.data.outboundUrl, request.url, [...shops.map((shop) => shop.domain), ...affiliateNetworkDomains()]);
+  // A pick stored with the plain shop address (found before the shop joined our partners, or by the web search,
+  // which builds the link at search time) leads through the shop's partner deeplink when it has one now.
+  let destination = pick.data.outboundUrl;
+  if (destination === pick.data.url) {
+    const host = hostOf(pick.data.url);
+    const shop = shops.find((item) => hostMatches(host, item.domain));
+    if (shop) destination = toOutboundUrl(pick.data.url, shop);
+  }
+  const target = safeOutboundUrl(destination, request.url, [...shops.map((shop) => shop.domain), ...affiliateNetworkDomains()]);
   if (!target) {
     logEvent("click.blocked_destination", { network: "paid-web" });
     return Response.redirect(home, 302);

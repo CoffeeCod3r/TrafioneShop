@@ -41,6 +41,12 @@ const ALIASES: Record<string, IllustrationCategory> = {
   zywnosc: "jedzenie",
   zabawki: "gry",
   turystyka: "podroze",
+  // Pool category codes (lib/catalog/pool-category.ts) without an illustration of their own.
+  "kawa-herbata": "jedzenie",
+  technologia: "elektronika",
+  outdoor: "podroze",
+  kreatywne: "hobby",
+  "muzyka-film": "hobby",
 };
 
 export const GENERIC_ILLUSTRATION: Illustration = {

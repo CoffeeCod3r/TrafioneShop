@@ -131,5 +131,14 @@ check(noKey.sources.every((s) => s.network !== "awin") && noKey.skipped.some((s)
 const withKey = shopFeedSources({ awinApiKey: "TESTKEY", only: "kadax" });
 check(withKey.sources.length === 1 && withKey.sources[0].url.includes("/fid/91244/"), "URL Awin budowany z klucza i fid");
 
+console.log("\nNasza kategoria zamiast kategorii z feedu");
+{
+  const { poolCategoryForTags, isPoolCategory } = await import("../lib/catalog/pool-category.ts");
+  const necklace = enrichProduct({ ...base, name: "Naszyjnik srebrny serce", category: "Ubrania i akcesoria &gt; Biżuteria &gt; Naszyjniki" }, { quota: 10, defaultTags: ["biżuteria"] });
+  check(necklace?.category === "uroda" && necklace.crawl_category === "Ubrania i akcesoria &gt; Biżuteria &gt; Naszyjniki", "kategoria z tagów (uroda), surowa kategoria zachowana w crawl_category");
+  check(isPoolCategory(enrichProduct(base, { quota: 10 })?.category), "zawsze jedna z naszych kategorii");
+  check(poolCategoryForTags(["personalizacja", "kawa"]) === "kawa-herbata" && poolCategoryForTags(["humor"]) === "inne", "pierwszy konkretny tag wygrywa, inaczej „inne”");
+}
+
 console.log(failures === 0 ? "\nWszystko OK" : `\nBłędy: ${failures}`);
 process.exitCode = failures === 0 ? 0 : 1;

@@ -372,10 +372,10 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
   const tags = [...wanted.interests, ...wanted.lifestyleInterests, ...(wanted.related ?? [])];
   const recipient = wanted.recipients[0];
   let rows = await products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
-  let ranked = rankPool(rows, wanted, seed);
+  let ranked = preferCatalog(rankPool(rows, wanted, seed));
   if (ranked.length < TOP_N) {
     rows = await products.recommendPool({ minPrice: 0, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
-    ranked = rankPool(rows, wanted, seed);
+    ranked = preferCatalog(rankPool(rows, wanted, seed));
   }
   const top = pickDiverse(ranked);
   return {
@@ -385,6 +385,23 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
     summary: summaryFor(top, wanted),
     ms: Math.round(performance.now() - started),
   };
+}
+
+/** A match: an interest (levels 1-3) or a related interest (level 4) inside the ±30 % band. */
+export const MATCH_MAX_LEVEL = 4;
+
+/**
+ * The free result takes products from our catalog (partner feeds and the price comparison, network ≠ "direct") and
+ * reaches for products found on the internet ("direct") only when the catalog has too few matches. Order: catalog
+ * matches, internet matches, then the rest of the catalog, then the rest of the internet; inside each group the
+ * ranking stays exactly as rankPool made it (the commission never enters it, see /jak-zarabiamy).
+ */
+export function preferCatalog(ranked: Scored[]): Scored[] {
+  const group = (item: Scored) => (item.level <= MATCH_MAX_LEVEL ? 0 : 2) + (item.row.network === "direct" ? 1 : 0);
+  return ranked
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => group(a.item) - group(b.item) || a.index - b.index)
+    .map(({ item }) => item);
 }
 
 /** Top candidates for the AI path: the ranked list with at most 4 per category, so the AI has real choice. */

@@ -1,3 +1,4 @@
+import { poolCategoryForTags } from "../catalog/pool-category.ts";
 import { ALLOWED_TAGS, tagsForProduct, type AllowedTag } from "../tags.ts";
 import type { ProductUpsert } from "./normalize.ts";
 
@@ -143,7 +144,16 @@ export function enrichProduct(
   const giftType = tags.includes("humor") ? "funny" : tags.some((tag) => PRACTICAL.includes(tag)) ? "practical" : "thing";
   const lifestyles = [...new Set(tags.map((tag) => LIFESTYLE_BY_TAG[tag]).filter((value): value is string => !!value))];
 
-  return { ...product, tags, recipients, gift_types: [giftType], lifestyles };
+  // Our category from the tags (the raw feed category is kept for reference): see lib/catalog/pool-category.ts.
+  return {
+    ...product,
+    category: poolCategoryForTags(tags),
+    crawl_category: product.category ?? null,
+    tags,
+    recipients,
+    gift_types: [giftType],
+    lifestyles,
+  };
 }
 
 /** Name without colours, sizes and pack counts: colour/size variants of one product share it. */

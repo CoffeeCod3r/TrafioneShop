@@ -132,6 +132,9 @@ export type ResultView = {
   products: ResultProduct[];
 };
 
+/** Affiliate networks whose feed products always carry a partner (tracked) link. */
+const PARTNER_NETWORKS: ReadonlySet<string> = new Set(["webepartners", "awin"]);
+
 function toCard(product: ProductRow, reason: string, replaces: string | null = null): ResultProduct {
   return {
     id: product.id,
@@ -144,7 +147,9 @@ function toCard(product: ProductRow, reason: string, replaces: string | null = n
     category: product.category,
     checked_at: product.checked_at ?? null,
     network: product.network,
-    affiliate: (product.commission_rate ?? 0) > 0,
+    // The link is a partner link (needs the disclosure) whatever commission we store: every product of a partner
+    // network feed leads through the network's tracked link.
+    affiliate: (product.commission_rate ?? 0) > 0 || PARTNER_NETWORKS.has(product.network),
     reason,
     replaces,
   };

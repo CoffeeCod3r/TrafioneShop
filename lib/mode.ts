@@ -32,13 +32,15 @@ export function isRealService(service: OverridableService): boolean {
 /**
  * Where the free results come from:
  * - "web": the AI searches trusted Polish shops (lib/search), products are saved to the catalog;
- * - "catalog": the AI picks from our partner catalog (after the affiliate networks accept the site).
+ * - "catalog" (default since the affiliate networks accepted the site): the free result comes from our catalog.
+ * With FREE_ENGINE=algo (the default) the free result never uses the web search either way; SOURCE_MODE only steers
+ * the legacy engine and the label of older results.
  */
 export type SourceMode = "web" | "catalog";
 
 export function getSourceMode(): SourceMode {
   const value = (process.env.SOURCE_MODE ?? "").trim().toLowerCase();
-  if (value === "") return "web";
+  if (value === "") return "catalog";
   if (value === "web" || value === "catalog") return value;
   throw new Error(`Invalid SOURCE_MODE: "${value}" (expected "web" or "catalog")`);
 }
