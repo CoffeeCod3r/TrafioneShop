@@ -182,6 +182,8 @@ export type ResultRow = {
   search_started_at: string | null;
   /** Free path of this result (null on results from before the algorithm-first path). */
   path?: ResultPath | null;
+  /** Test traffic (lib/mode.ts isTestTraffic): left out of the /admin statistics. */
+  is_test?: boolean;
 };
 
 /** One row of the recommend_pool() function (supabase/migrations/20261202010000_recommend_pool.sql). */
@@ -261,6 +263,8 @@ export type ClickRow = {
   product_id: string | null;
   url: string;
   source: ClickSource;
+  /** Test traffic (lib/mode.ts isTestTraffic): left out of the /admin statistics. */
+  is_test?: boolean;
 };
 
 export type PurchaseRow = {
@@ -278,6 +282,8 @@ export type PurchaseRow = {
   searches_left: number;
   /** Secret pack code (packs only), derived from the Stripe session. */
   pack_code: string | null;
+  /** Test traffic (lib/mode.ts isTestTraffic): left out of the /admin statistics. */
+  is_test?: boolean;
 };
 
 export type GuideProductRow = {
@@ -316,6 +322,8 @@ export type AiUsageRow = {
   /** Exact cost summed per request (null on rows written before it existed). */
   cost_usd: number | null;
   path?: ResultPath | null;
+  /** Test traffic (lib/mode.ts isTestTraffic): left out of the /admin statistics. */
+  is_test?: boolean;
 };
 
 // ---------------------------------------------------------------------------

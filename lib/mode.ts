@@ -56,6 +56,18 @@ export function isProductionDeploy(): boolean {
   );
 }
 
+/**
+ * Is this traffic a test? Results, purchases, clicks and AI usage written now get is_test = true, and the /admin
+ * statistics leave them out. True with MOCK_MODE, outside the production deployment (local runs, Deploy Previews,
+ * branch deploys), with a Stripe test key, or when a script sets TEST_RUN=1.
+ */
+export function isTestTraffic(): boolean {
+  if (isMockMode()) return true;
+  if (process.env.TEST_RUN === "1") return true;
+  if (!isProductionDeploy()) return true;
+  return (process.env.STRIPE_SECRET_KEY ?? "").includes("_test_");
+}
+
 /** Throws when demo mode would run on the production deployment. */
 export function assertModeAllowed(): void {
   if (isProductionDeploy() && isMockMode()) {

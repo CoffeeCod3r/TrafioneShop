@@ -84,7 +84,7 @@ export type ProductsRepo = {
 
 export type DirectProductInput = DirectProductRow;
 
-export type ResultStatsRow = Pick<ResultRow, "id" | "created_at" | "price_variant" | "paid_status" | "source" | "free_source">;
+export type ResultStatsRow = Pick<ResultRow, "id" | "created_at" | "price_variant" | "paid_status" | "source" | "free_source" | "is_test">;
 
 export type ResultsRepo = {
   create(row: Insert<"results">): Promise<ResultRow>;

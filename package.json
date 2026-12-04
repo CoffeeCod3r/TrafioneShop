@@ -18,6 +18,7 @@
     "test:recommend": "node --experimental-strip-types --no-warnings scripts/test-recommend.ts",
     "eval:free": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/eval-free.ts",
     "test:search": "node --experimental-strip-types --no-warnings --conditions=react-server --import ./scripts/alias-register.mjs scripts/test-search.ts",
+    "db:cleanup-test": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/db-cleanup-test.ts",
     "db:backup": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/db-backup.ts",
     "eval:paid": "node --experimental-strip-types --no-warnings --conditions=react-server --import ./scripts/alias-register.mjs --env-file-if-exists=.env.local scripts/eval-paid.ts",
     "test:security": "node --experimental-strip-types --no-warnings scripts/test-security.ts",
