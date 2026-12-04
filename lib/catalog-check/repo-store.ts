@@ -5,7 +5,10 @@ import type { CheckStore } from "./runner.ts";
 export function createRepoStore(repos: Repos, extraDomains: string[] = []): CheckStore {
   return {
     listProducts: async () =>
-      (await repos.catalog.listCheckable()).map((product) => ({
+      (await repos.catalog.listCheckable())
+        // Products in review wait for a person; the link check leaves them alone.
+        .filter((product): product is typeof product & { status: Exclude<typeof product.status, "review"> } => product.status !== "review")
+        .map((product) => ({
         id: product.id,
         name: product.name,
         url: product.url,

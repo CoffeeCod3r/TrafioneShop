@@ -6,6 +6,7 @@ import { analyzeRequestSchema, type AnalyzeResponse } from "@/lib/analyze/schema
 import type { FreeSource } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { describeError, logEvent } from "@/lib/log";
+import { parseExperimentLabel } from "@/lib/experiments";
 import { getSourceMode } from "@/lib/mode";
 import { quizFit, selectCandidates } from "@/lib/picks/candidates";
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -150,7 +151,8 @@ export async function POST(request: Request) {
     //     FREE_ENGINE=legacy keeps the flow below (warm path, profile, web search or catalog picks).
     if (env.FREE_ENGINE === "algo") {
       const ipHash = hashIp(ip, env.IP_HASH_SALT);
-      const outcome = await runStep("algo", () => runFreeAlgo({ answers, photo: photo ?? null, source, ipHash }));
+      const experiment = parseExperimentLabel(parsed.data.experiment);
+      const outcome = await runStep("algo", () => runFreeAlgo({ answers, photo: photo ?? null, source, ipHash, experiment }));
       return respond({ resultId: outcome.resultId, refCode: outcome.refCode, profile: outcome.profile, source: "algo", notice: outcome.notice });
     }
 

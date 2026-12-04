@@ -38,6 +38,16 @@ export function track(event: AnalyticsEvent, properties: Properties = {}): void 
   }
 }
 
+/** Value of a PostHog feature flag (A/B variant); null without analytics consent or when the flag is off. */
+export function featureFlag(key: string): string | null {
+  try {
+    const value = instance?.getFeatureFlag(key);
+    return typeof value === "string" ? value : value === true ? "true" : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Fires an event at most once per browser tab session (e.g. "paid" after returning from Stripe). */
 export function trackOnce(key: string, event: AnalyticsEvent, properties: Properties = {}): void {
   try {

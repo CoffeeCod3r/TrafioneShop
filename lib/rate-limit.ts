@@ -10,6 +10,8 @@ export const RATE_LIMITS = {
   /** Using a search from a pack of 8. */
   redeem: { key: "redeem", limitPerDay: 40 },
   quizStart: { key: "quiz_start", limitPerDay: 40 },
+  /** "Trafione" / "Nie to" votes per IP. */
+  feedback: { key: "feedback", limitPerDay: 100 },
   subscribe: { key: "subscribe", limitPerDay: 5 },
   /** Contact form messages per IP. */
   contact: { key: "contact", limitPerDay: 5 },

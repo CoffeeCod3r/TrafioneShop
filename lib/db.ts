@@ -36,7 +36,8 @@ export type FreeSource =
 export type ResultPath = "algo" | "algo_kw" | "ai_pick" | "paid";
 export type PurchaseStatus = "paid" | "refunded";
 export type AiUsageStep = "profile" | "picks" | "web_search" | "dedications" | "free_web_search" | "catalog_build" | "catalog_tag" | "free_pick";
-export type ProductStatus = "active" | "pending" | "out_of_stock" | "broken";
+/** "review": 3+ "poor quality" reports (refresh_product_stats): out of results until a person decides. */
+export type ProductStatus = "active" | "pending" | "out_of_stock" | "broken" | "review";
 export type ProductSource = "catalog_build" | "feed" | "web_search" | "manual" | "crawl";
 
 // ---------------------------------------------------------------------------
@@ -182,6 +183,8 @@ export type ResultRow = {
   search_started_at: string | null;
   /** Free path of this result (null on results from before the algorithm-first path). */
   path?: ResultPath | null;
+  /** A/B variant the result was made in, "<experiment>:<variant>" (lib/experiments.ts). */
+  experiment?: string | null;
   /** Test traffic (lib/mode.ts isTestTraffic): left out of the /admin statistics. */
   is_test?: boolean;
 };
@@ -204,6 +207,11 @@ export type RecommendPoolRow = Pick<
   shop_tier?: ShopTier | null;
   /** Clicks in 30 days on results for the same recipient (when the query named one). */
   clicks_recipient_30d?: number;
+  /** product_stats (refreshed nightly): free results that showed it, clicks, thumbs. Absent = 0. */
+  impressions?: number;
+  stat_clicks?: number;
+  thumbs_up?: number;
+  thumbs_down?: number;
 };
 
 export type QuizStartRow = {
@@ -338,6 +346,32 @@ type NullableKeys<Row> = {
   [K in keyof Row]-?: null extends Row[K] ? K : never;
 }[keyof Row];
 
+/** Reason codes of a "Nie to" vote (feedback.reason). */
+export const FEEDBACK_REASONS = ["too_expensive", "not_their_style", "already_has", "poor_quality"] as const;
+export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
+
+/** One vote on one product of one result. No personal data. */
+export type FeedbackRow = {
+  id: string;
+  created_at: string;
+  result_id: string;
+  product_id: string;
+  vote: 1 | -1;
+  reason: FeedbackReason | null;
+  is_test: boolean;
+};
+
+/** Per product signals, rebuilt nightly from real traffic (refresh_product_stats). */
+export type ProductStatsRow = {
+  product_id: string;
+  impressions: number;
+  clicks: number;
+  up: number;
+  down: number;
+  quality_reports: number;
+  updated_at: string;
+};
+
 type TableDef<Row, DefaultKeys extends keyof Row> = {
   Row: Row;
   Insert: WithDefaults<Row, DefaultKeys | NullableKeys<Row>>;
@@ -378,6 +412,8 @@ export type Database = {
         "id" | "created_at" | "answers" | "tags" | "avoid" | "product_ids" | "reasons" | "paid_status" | "search_status"
       >;
       quiz_starts: TableDef<QuizStartRow, "id" | "created_at">;
+      feedback: TableDef<FeedbackRow, "id" | "created_at" | "is_test">;
+      product_stats: TableDef<ProductStatsRow, "impressions" | "clicks" | "up" | "down" | "quality_reports" | "updated_at">;
       allowed_shops: TableDef<AllowedShopRow, "id" | "active" | "has_affiliate" | "web_search" | "crawl_ok" | "has_jsonld" | "categories" | "tier">;
       clicks: TableDef<ClickRow, "id" | "created_at">;
       purchases: TableDef<PurchaseRow, "id" | "created_at" | "status" | "offer" | "searches_total" | "searches_left">;
@@ -398,6 +434,7 @@ export type Database = {
       consume_pack_search: { Args: { p_id: string }; Returns: boolean };
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
       record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
+      refresh_product_stats: { Args: Record<string, never>; Returns: undefined };
       recommend_pool: {
         Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[]; p_recipient?: string; p_fresh_days?: number };
         Returns: RecommendPoolRow[];

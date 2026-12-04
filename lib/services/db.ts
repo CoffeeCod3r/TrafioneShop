@@ -7,6 +7,8 @@
 import type { PoolCoverageRow as PoolCoverageRowType } from "../catalog-build/coverage.ts";
 import type {
   AiUsageRow,
+  FeedbackRow,
+  ProductStatsRow,
   AllowedShopRow,
   CatalogRunRow,
   ShopTier,
@@ -84,7 +86,7 @@ export type ProductsRepo = {
 
 export type DirectProductInput = DirectProductRow;
 
-export type ResultStatsRow = Pick<ResultRow, "id" | "created_at" | "price_variant" | "paid_status" | "source" | "free_source" | "is_test">;
+export type ResultStatsRow = Pick<ResultRow, "id" | "created_at" | "price_variant" | "paid_status" | "source" | "free_source" | "is_test" | "experiment">;
 
 export type ResultsRepo = {
   create(row: Insert<"results">): Promise<ResultRow>;
@@ -147,6 +149,21 @@ export type SubscribersRepo = {
 
 export type AllowedShopsRepo = {
   listActive(): Promise<AllowedShopRow[]>;
+};
+
+export type FeedbackRepo = {
+  /** One vote per product of a result: a second vote replaces the first. is_test is set by the implementation. */
+  upsert(row: Pick<FeedbackRow, "result_id" | "product_id" | "vote" | "reason">): Promise<void>;
+  /** For the admin panel. */
+  listSince(since: string): Promise<FeedbackRow[]>;
+};
+
+/** product_stats with the product's name and shop, for the admin panel. */
+export type ProductStatsView = ProductStatsRow & { name: string; merchant: string };
+
+export type ProductStatsRepo = {
+  /** Products shown at least `minImpressions` times (admin tiles "Najlepsze / Najgorsze produkty"). */
+  listShown(minImpressions: number): Promise<ProductStatsView[]>;
 };
 
 export type AiUsageRepo = {
@@ -346,6 +363,8 @@ export type Repos = {
   subscribers: SubscribersRepo;
   allowedShops: AllowedShopsRepo;
   aiUsage: AiUsageRepo;
+  feedback: FeedbackRepo;
+  productStats: ProductStatsRepo;
   rateLimits: RateLimitsRepo;
   quizStarts: QuizStartsRepo;
   unknownKeywords: UnknownKeywordsRepo;

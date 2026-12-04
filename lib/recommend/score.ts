@@ -50,6 +50,43 @@ export const BAND_WIDE = 0.3;
 export const WEIGHTS = { interest: 3, lifestyle: 1, related: 1, niche: 1.5, recipient: 2, style: 2, occasion: 1, fit: 1, priceMax: 1.5, owned: -4, jitterMax: 0.75 };
 const POOL_LIMIT = 3000;
 
+/**
+ * What visitors did with a product (product_stats, rebuilt nightly from real traffic only). Smoothed with a prior
+ * (Bayes) so a new or rarely shown product scores 0, neither rewarded nor punished:
+ *   CTR  (clicks + PRIOR_CTR * PRIOR_WEIGHT) / (impressions + PRIOR_WEIGHT), compared with PRIOR_CTR, in [-1, 1];
+ *   thumbs  (up + 1) / (up + down + 2), centred on 0.5, in [-1, 1];
+ *   a penalty growing with the "Nie to" votes, and one for a product shown NO_CLICK_IMPRESSIONS+ times never clicked.
+ * The weights stay below one interest match (3): behaviour reorders good matches, it never beats the quiz.
+ * The commission plays no part in it (see /jak-zarabiamy).
+ */
+export const QUALITY = { priorCtr: 0.1, priorWeight: 20, ctr: 1, thumbs: 1, down: 0.5, noClicks: 1, noClickImpressions: 30 };
+
+export function qualityScore(stats: { impressions?: number; stat_clicks?: number; thumbs_up?: number; thumbs_down?: number }): number {
+  const impressions = stats.impressions ?? 0;
+  const clicks = stats.stat_clicks ?? 0;
+  const up = stats.thumbs_up ?? 0;
+  const down = stats.thumbs_down ?? 0;
+  const ctr = (clicks + QUALITY.priorCtr * QUALITY.priorWeight) / (impressions + QUALITY.priorWeight);
+  const ctrLift = Math.max(-1, Math.min(1, (ctr - QUALITY.priorCtr) / QUALITY.priorCtr));
+  const thumbs = ((up + 1) / (up + down + 2) - 0.5) * 2;
+  const downPenalty = down / (down + 2);
+  const neverClicked = impressions >= QUALITY.noClickImpressions && clicks === 0 ? 1 : 0;
+  return ctrLift * QUALITY.ctr + thumbs * QUALITY.thumbs - downPenalty * QUALITY.down - neverClicked * QUALITY.noClicks;
+}
+
+/** A product shown fewer times than this is "new": one slot of five is kept for one that fits the quiz. */
+export const EXPLORE_MAX_IMPRESSIONS = 10;
+
+/**
+ * Exploration: when none of the 5 picks is new, the last place goes to the best-ranked new product that matches the
+ * quiz (an interest match, level 1-3), so the catalog keeps learning instead of showing the same products forever.
+ */
+export function withExploration(top: Scored[], ranked: Scored[]): Scored[] {
+  if (top.length < TOP_N || top.some((item) => (item.row.impressions ?? 0) < EXPLORE_MAX_IMPRESSIONS)) return top;
+  const fresh = ranked.find((item) => item.level <= 3 && (item.row.impressions ?? 0) < EXPLORE_MAX_IMPRESSIONS && !top.includes(item));
+  return fresh ? [...top.slice(0, TOP_N - 1), fresh] : top;
+}
+
 // ---------------------------------------------------------------------------
 // What we look for
 // ---------------------------------------------------------------------------
@@ -229,6 +266,7 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
     fit +
     priceBonus +
     (owned ? WEIGHTS.owned : 0) +
+    qualityScore(row) +
     random() * WEIGHTS.jitterMax;
   return { row, tags, score, matched: { interests, styles, recipient, occasions, related }, level: 0 };
 }
@@ -377,7 +415,7 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
     rows = await products.recommendPool({ minPrice: 0, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
     ranked = preferCatalog(rankPool(rows, wanted, seed));
   }
-  const top = pickDiverse(ranked);
+  const top = withExploration(pickDiverse(ranked), ranked);
   return {
     picks: top.map((item) => ({ productId: item.row.id, reason: reasonFor(item, wanted) })),
     ranked,

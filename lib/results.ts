@@ -34,6 +34,8 @@ export async function createResult(input: {
   path?: ResultPath | null;
   /** Result-memory key (salted quiz hash) for a result the memory may serve again. */
   quizHash?: string | null;
+  /** A/B variant label (lib/experiments.ts), already checked against the active experiment. */
+  experiment?: string | null;
 }): Promise<{ id: string; refCode: string }> {
   const { answers, profile, picks, summary = null, source = null, searchStatus = "ready", freeSource = null, id, path = null, quizHash = null } = input;
   const results = getRepos().results;
@@ -45,6 +47,7 @@ export async function createResult(input: {
         ...(id ? { id } : {}),
         ...(path ? { path } : {}),
         ...(quizHash ? { quiz_hash: quizHash } : {}),
+        ...(input.experiment ? { experiment: input.experiment } : {}),
         recipient: answers.recipient,
         budget_pln: answers.budget,
         occasion: answers.occasion,

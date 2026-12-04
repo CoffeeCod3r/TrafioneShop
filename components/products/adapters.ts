@@ -27,6 +27,8 @@ export function fromResultProduct(product: ResultProduct, position: number, resu
     badge: position,
     replaces: product.replaces,
     revealDelayMs: 150 + position * 90,
+    // A replacement is not one of the result's own products, so it cannot be voted on.
+    feedback: product.replaces ? undefined : { resultId, productId: product.id },
   };
 }
 

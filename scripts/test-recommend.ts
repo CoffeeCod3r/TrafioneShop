@@ -276,6 +276,31 @@ console.log("\nKatalog przed produktami z internetu");
   check(JSON.stringify(order) === JSON.stringify(["cat-match", "web-match", "cat-weak", "web-weak"]), `dopasowania z katalogu, potem z internetu, potem reszta (${order.join(", ")})`);
 }
 
+console.log("\nJakość z zachowania użytkowników (qualityScore)");
+{
+  const q = score.qualityScore;
+  check(Math.abs(q({})) < 1e-9, "nowy produkt (brak danych): 0, bez kary i bez premii");
+  check(q({ impressions: 5, stat_clicks: 0 }) > -0.5, "mało wyświetleń bez kliknięć: łagodnie (wygładzanie)");
+  check(q({ impressions: 40, stat_clicks: 12 }) > 0.5, "wysoki CTR: premia");
+  check(q({ impressions: 30, stat_clicks: 0 }) < q({ impressions: 29, stat_clicks: 0 }) - 0.9, "30+ wyświetleń i 0 kliknięć: wyraźny spadek");
+  check(q({ thumbs_up: 5 }) > 0 && q({ thumbs_down: 5 }) < -1, "kciuki w górę podnoszą, w dół obniżają (z karą)");
+  check(q({ thumbs_up: 3, thumbs_down: 3 }) < q({ thumbs_up: 3 }), "każde „Nie to” obniża");
+  const extremes = [q({ impressions: 1000, stat_clicks: 1000, thumbs_up: 1000 }), q({ impressions: 1000, thumbs_down: 1000 })];
+  check(extremes[0] < score.WEIGHTS.interest && extremes[1] > -score.WEIGHTS.interest - 0.5, `ograniczone: nigdy więcej niż jedno dopasowanie zainteresowania (${extremes.map((v) => v.toFixed(2)).join(" / ")})`);
+}
+
+console.log("\nEksploracja: 1 z 5 miejsc dla nowego produktu");
+{
+  const item = (id: string, impressions: number, level = 1) => ({ row: { id, impressions }, level }) as never;
+  const known = ["a", "b", "c", "d", "e"].map((id) => item(id, 50));
+  const fresh = item("nowy", 2, 2);
+  const offTopic = item("obok", 0, 5);
+  const ids = (list: { row: { id: string } }[]) => list.map((entry) => entry.row.id).join(",");
+  check(ids(score.withExploration(known, [...known, offTopic, fresh])) === "a,b,c,d,nowy", "brak nowego w top 5: ostatnie miejsce dla nowego, pasującego do quizu");
+  check(ids(score.withExploration([...known.slice(0, 4), fresh], [...known, fresh])) === "a,b,c,d,nowy", "nowy już jest w top 5: bez zmian");
+  check(ids(score.withExploration(known, [...known, offTopic])) === "a,b,c,d,e", "nowy, ale niepasujący do quizu: bez zmian");
+}
+
 rmSync(tempDir, { recursive: true, force: true });
 console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

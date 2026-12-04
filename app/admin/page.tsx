@@ -8,7 +8,8 @@ import { AdminLoginForm, AdminLogoutButton } from "@/components/admin/login-form
 import { ADMIN_COOKIE, isValidAdminSession } from "@/lib/admin/auth";
 import { ERROR_LABELS, getCatalogHealth, type CatalogHealth } from "@/lib/admin/health";
 import { MIN_GUIDE_PRODUCTS } from "@/lib/guides/products";
-import { AI_PRICES, getAdminStats, PERIODS, type AdminStats, type Period } from "@/lib/admin/stats";
+import { getLearningStats, type LearningStats, type ProductLine } from "@/lib/admin/learning";
+import { AI_PRICES, getAdminStats, periodStart, PERIODS, type AdminStats, type Period } from "@/lib/admin/stats";
 import { isMockMode } from "@/lib/mode";
 import { cn } from "@/lib/utils";
 
@@ -37,8 +38,8 @@ async function AdminGate({ searchParams }: PageProps) {
 
   const query = await searchParams;
   const period: Period = PERIODS.some((p) => p.value === query.okres) ? (query.okres as Period) : "7d";
-  const [stats, health] = await Promise.all([getAdminStats(period), getCatalogHealth()]);
-  return <Dashboard stats={stats} health={health} period={period} />;
+  const [stats, health, learning] = await Promise.all([getAdminStats(period), getCatalogHealth(), getLearningStats(periodStart(period))]);
+  return <Dashboard stats={stats} health={health} period={period} learning={learning} />;
 }
 
 const dateTime = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
@@ -219,7 +220,7 @@ function CatalogHealthSection({ health }: { health: CatalogHealth }) {
   );
 }
 
-function Dashboard({ stats, health, period }: { stats: AdminStats; health: CatalogHealth; period: Period }) {
+function Dashboard({ stats, health, period, learning }: { stats: AdminStats; health: CatalogHealth; period: Period; learning: LearningStats }) {
   return (
     <div className="flex flex-col gap-8 py-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -374,6 +375,8 @@ function Dashboard({ stats, health, period }: { stats: AdminStats; health: Catal
 
       <CatalogHealthSection health={health} />
 
+      <LearningSection learning={learning} />
+
       <Section title="Top 20 produktów po kliknięciach">
         <Table
           head={["#", "Produkt", "Sklep", "Kliknięcia"]}
@@ -387,6 +390,75 @@ function Dashboard({ stats, health, period }: { stats: AdminStats; health: Catal
         />
       </Section>
     </div>
+  );
+}
+
+const REASON_LABELS: Record<string, string> = {
+  too_expensive: "Za drogie",
+  not_their_style: "Nie ten styl",
+  already_has: "Już to ma",
+  poor_quality: "Słaba jakość",
+  none: "Bez powodu",
+};
+
+const percent = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "–");
+
+function productRows(lines: ProductLine[]): string[][] {
+  return lines.map((line) => [
+    line.name,
+    line.merchant,
+    num.format(line.impressions),
+    `${num.format(line.clicks)} (${percent(line.clicks, line.impressions)})`,
+    `${line.up} / ${line.down}`,
+    line.quality.toFixed(2),
+  ]);
+}
+
+/** Learning loop: what visitors do with the products (product_stats is rebuilt nightly, feedback live). */
+function LearningSection({ learning }: { learning: LearningStats }) {
+  const head = ["Produkt", "Sklep", "Wyświetlenia", "Kliknięcia (CTR)", "👍 / 👎", "Jakość"];
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Tile label="Oceny „Trafione”" value={num.format(learning.feedback.up)} />
+        <Tile label="Oceny „Nie to”" value={num.format(learning.feedback.down)} />
+      </div>
+      <Section title="Najlepsze produkty (min. 10 wyświetleń)">
+        <Table head={head} rows={productRows(learning.best)} empty="Za mało danych: statystyki liczą się co noc." />
+      </Section>
+      <Section title="Najgorsze produkty (min. 10 wyświetleń)">
+        <Table head={head} rows={productRows(learning.worst)} empty="Za mało danych: statystyki liczą się co noc." />
+      </Section>
+      <Section title="Najczęstsze powody „Nie to”">
+        <Table
+          head={["Powód", "Liczba"]}
+          rows={learning.downReasons.map((row) => [REASON_LABELS[row.reason] ?? row.reason, num.format(row.count)])}
+          empty="Brak ocen „Nie to” w tym okresie."
+        />
+      </Section>
+      <Section title="Zainteresowania z największą liczbą „Nie to”">
+        <Table
+          head={["Zainteresowanie", "„Nie to”", "Wszystkie oceny", "Udział"]}
+          rows={learning.downInterests.map((row) => [row.interest, num.format(row.down), num.format(row.votes), percent(row.down, row.votes)])}
+          empty="Brak ocen „Nie to” w tym okresie."
+        />
+      </Section>
+      <Section title="Test A/B">
+        {learning.experiment ? (
+          <Table
+            head={["Wariant", "Wyniki", "Quiz → klik w sklep", "Quiz → zakup"]}
+            rows={learning.experiment.variants.map((row) => [
+              `${learning.experiment!.key}: ${row.variant}`,
+              num.format(row.results),
+              `${num.format(row.clicked)} (${percent(row.clicked, row.results)})`,
+              `${num.format(row.paid)} (${percent(row.paid, row.results)})`,
+            ])}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">Żaden test nie jest teraz włączony (lib/experiments.ts).</p>
+        )}
+      </Section>
+    </>
   );
 }
 

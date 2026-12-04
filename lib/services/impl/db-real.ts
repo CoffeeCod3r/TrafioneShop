@@ -1,4 +1,4 @@
-import type { CatalogCheckRunRow, ProductRow, WarmResultRow } from "../../db.ts";
+import type { CatalogCheckRunRow, ProductRow, ProductStatsRow, WarmResultRow } from "../../db.ts";
 import { FRESH_DAYS_BY_NETWORK } from "../../catalog-build/coverage.ts";
 import { isTestTraffic } from "../../mode.ts";
 import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos } from "../db.ts";
@@ -459,7 +459,16 @@ export function createRealRepos(): Repos {
           ...(freshWithinDays ? { p_fresh_days: freshWithinDays } : {}),
         });
         if (error) fail("Recommendation pool query", error);
-        return (data ?? []).map((row) => ({ ...row, price_pln: Number(row.price_pln), clicks_30d: Number(row.clicks_30d), clicks_recipient_30d: Number(row.clicks_recipient_30d ?? 0) }));
+        return (data ?? []).map((row) => ({
+          ...row,
+          price_pln: Number(row.price_pln),
+          clicks_30d: Number(row.clicks_30d),
+          clicks_recipient_30d: Number(row.clicks_recipient_30d ?? 0),
+          impressions: Number(row.impressions ?? 0),
+          stat_clicks: Number(row.stat_clicks ?? 0),
+          thumbs_up: Number(row.thumbs_up ?? 0),
+          thumbs_down: Number(row.thumbs_down ?? 0),
+        }));
       },
       async getByIds(ids) {
         if (ids.length === 0) return [];
@@ -542,7 +551,7 @@ export function createRealRepos(): Repos {
           (from, to) =>
             db()
               .from("results")
-              .select("id, created_at, price_variant, paid_status, source, free_source, is_test")
+              .select("id, created_at, price_variant, paid_status, source, free_source, is_test, experiment")
               .gte("created_at", since)
               .order("created_at")
               .range(from, to),
@@ -666,6 +675,35 @@ export function createRealRepos(): Repos {
         const { data, error } = await db().from("allowed_shops").select("*").eq("active", true);
         if (error) fail("Loading allowed shops", error);
         return data;
+      },
+    },
+
+    feedback: {
+      async upsert(row) {
+        const { error } = await db()
+          .from("feedback")
+          .upsert({ ...row, is_test: isTestTraffic() }, { onConflict: "result_id,product_id" });
+        if (error) fail("Saving feedback", error);
+      },
+      listSince(since) {
+        return fetchAll(
+          (from, to) => db().from("feedback").select("*").gte("created_at", since).order("created_at").range(from, to),
+          "Loading feedback",
+        );
+      },
+    },
+
+    productStats: {
+      async listShown(minImpressions) {
+        const { data, error } = await db()
+          .from("product_stats")
+          .select("*, products(name, merchant)")
+          .gte("impressions", minImpressions)
+          .limit(2000);
+        if (error) fail("Loading product stats", error);
+        return ((data ?? []) as unknown as (ProductStatsRow & { products: { name: string; merchant: string } | null })[]).map(
+          ({ products, ...row }) => ({ ...row, name: products?.name ?? "?", merchant: products?.merchant ?? "?" }),
+        );
       },
     },
 
