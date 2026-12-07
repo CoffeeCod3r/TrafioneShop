@@ -91,6 +91,19 @@ jeden proces, a na Netlify równoległe żądania trafiają na różne instancje
 W żadnym przypadku algo wynik nie spadł o więcej niż 0,06; top 5 i 10 płatnych były zawsze pełne. To miara punktacji
 algorytmu, nie ocena człowieka ani sędziego AI.
 
+## Druga runda: szybsze `recommend_candidates` (migracja 20261207020000, na produkcji)
+
+Najdroższe było wycinanie adresu sklepu wyrażeniem regularnym (ok. 28 ms ze 117 ms). Teraz `split_part` (ten sam wynik
+na wszystkich 10 644 produktach), liczenie tagów tylko dla produktów, które w ogóle je mają, i sortowanie w kolacji "C".
+
+- Wyniki identyczne (te same wiersze w tej samej kolejności) w 6 przypadkach porównanych przed i po.
+- Czas zapytania: 38–139 ms → 28–103 ms (24–29% mniej).
+- Test obciążenia (35 naraz): pusty cache algo p95 3,2 s, płatne 3,2 s; z cache 0,4–0,6 s; zero błędów.
+  Ostatni test przed zmianą dał 5,3 s, wcześniejsze 2,9–3,7 s: rozrzut zimnej serii jest duży, więc zysk w teście
+  jest mniej pewny niż w samym zapytaniu.
+- Cel p95 < 1,5 s przy zimnym szczycie nadal **nieosiągnięty**. Dalej: większy compute (do sprawdzenia testem) albo
+  węższa, wyliczona z góry tabela kandydatów (zmiana schematu).
+
 ## 7. Czy darmowy plan wystarczy na ok. 1 000 wizyt dziennie?
 
 Plan Free (Nano): współdzielony procesor, do 0,5 GB RAM, 60 połączeń, 500 MB bazy, 5 GB transferu miesięcznie
