@@ -208,9 +208,10 @@ if (base) {
   check(!headers.has("x-powered-by"), "brak X-Powered-By");
   check(headers.get("x-content-type-options") === "nosniff", "X-Content-Type-Options: nosniff");
   check(headers.get("x-frame-options") === "DENY", "X-Frame-Options: DENY");
-  // Hosts may append their own directives (Netlify adds preload), so compare directive by directive.
+  // Netlify sends its own HSTS (1 year) on *.netlify.app; our value reaches only the custom domain.
   const hsts = headers.get("strict-transport-security") ?? "";
-  check(["max-age=63072000", "includeSubDomains", "preload"].every((part) => hsts.includes(part)), "Strict-Transport-Security (2 lata, subdomeny, preload)");
+  const maxAge = new URL(base).hostname.endsWith(".netlify.app") ? "max-age=31536000" : "max-age=63072000";
+  check([maxAge, "includeSubDomains", "preload"].every((part) => hsts.includes(part)), `Strict-Transport-Security (${maxAge}, subdomeny, preload)`);
   check(headers.get("cross-origin-opener-policy") === "same-origin-allow-popups", "Cross-Origin-Opener-Policy");
   check((headers.get("permissions-policy") ?? "").includes("camera=()"), "Permissions-Policy");
   const csp = headers.get("content-security-policy") ?? "";
