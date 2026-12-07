@@ -3,7 +3,7 @@ import type { Json, ProductRow } from "@/lib/db";
 import { describeError, logEvent } from "@/lib/log";
 import { affiliateNetworkDomains } from "@/lib/outbound";
 import { webPickSchema, MIN_VERIFIED_WEB_PICKS, dedicationsSchema, type Dedications, type WebPick } from "@/lib/paid/schema";
-import { band, BAND_WIDE, pickDiverse, rankPool, reasonFor, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
+import { band, BAND_WIDE, pickDiverse, poolRanking, rankPool, reasonFor, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
 import { quizAnswersSchema, type QuizAnswers } from "@/lib/quiz/schema";
 import { FALLBACK_DEDICATIONS, isSameProduct, normalizeUrl, type SearchJob } from "@/lib/search/core";
 import { getAi } from "@/lib/services/ai";
@@ -142,7 +142,13 @@ export async function topUpPaidFromPool(job: SearchJob): Promise<boolean> {
   );
 
   const wide = band(answers.data.budget, BAND_WIDE);
-  const rows = await repos.products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains: affiliateNetworkDomains(), limit: POOL_LIMIT });
+  const rows = await repos.products.recommendPool({
+    minPrice: wide.min,
+    maxPrice: wide.max,
+    networkDomains: affiliateNetworkDomains(),
+    limit: POOL_LIMIT,
+    ranking: poolRanking(wantedFromQuiz(answers.data), result.product_ids),
+  });
   const budget = result.budget_pln;
   const staged = stagedCandidates(
     rows.filter((row) => row.status === "active" && !excludedIds.has(row.id)),

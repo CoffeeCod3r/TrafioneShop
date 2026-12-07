@@ -112,6 +112,12 @@ about the recipient and can optionally add a photo of them.
   shop's feed go out of stock, scoped to that shop's id prefix (`<merchant id>:`). The commission plays no part.
   Tests: `npm run test:feeds`.
 
+## Database performance (reports/db-performance.md)
+- The recommendation pool is the SQL function `recommend_candidates` (at most 200 rows: hard filters and a coarse
+  ranking mirroring the weights of `lib/recommend/score.ts`, so change both together; fallback `recommend_pool` while
+  the migration `20261207010000_recommend_performance.sql` is not applied). Cached 10 min per server instance
+  (`lib/services/impl/pool-cache.ts`). `npm run load:test` is read-only and runs against the real database.
+
 ## Security (see SECURITY_AUDIT.md)
 - The repository is PUBLIC: never put real values in `.env.example` or any tracked file.
 - `proxy.ts` guards `/admin` and `/api/admin/*` (session 401, same Origin for non-GET 403); every admin route also checks

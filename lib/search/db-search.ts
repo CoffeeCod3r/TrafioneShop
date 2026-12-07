@@ -21,7 +21,7 @@ import { affiliateNetworkDomains } from "@/lib/outbound";
 import { MIN_VERIFIED_WEB_PICKS, type Dedications, type WebPick } from "@/lib/paid/schema";
 import { parseDescription } from "@/lib/recommend/keywords";
 import { relatedOf } from "@/lib/recommend/taxonomy";
-import { applyDescription, band, BAND_WIDE, reasonFor, WEIGHTS, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
+import { applyDescription, band, BAND_WIDE, poolRanking, reasonFor, WEIGHTS, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
 import { quizAnswersSchema, type QuizAnswers } from "@/lib/quiz/schema";
 import { dedicationTemplates } from "@/lib/search/dedication-templates";
 import { isSameProduct, normalizeUrl, type SearchJob, type SearchOutcome } from "@/lib/search/core";
@@ -247,6 +247,7 @@ export function paidPoolQuery(wanted: Wanted, budget: number, freshWithinDays: n
     tags: [...wanted.interests, ...wanted.lifestyleInterests, ...wanted.related],
     recipient: wanted.recipients[0],
     freshWithinDays,
+    ranking: poolRanking(wanted),
   };
 }
 
@@ -273,7 +274,8 @@ export async function runPaidDbSearch(job: SearchJob, deps: DbSearchDeps = {}): 
     const excludedNames = freeProducts.map((product) => product.name);
     const excludedUrls = new Set(freeProducts.flatMap((product) => [product.url, product.affiliate_url]).flatMap((url) => (url ? (normalizeUrl(url) ?? []) : [])));
 
-    const rows = await repos.products.recommendPool(paidPoolQuery(wanted, budget));
+    // The free picks are left out by the database too, so they do not take places among the 200 candidates.
+    const rows = await repos.products.recommendPool({ ...paidPoolQuery(wanted, budget), ranking: poolRanking(wanted, result.product_ids) });
     const ordered = rankPaidCandidates(rows, {
       answers: answers.data,
       wanted,

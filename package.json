@@ -23,6 +23,7 @@
     "db:backup": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/db-backup.ts",
     "guides:partner": "node --experimental-strip-types --no-warnings --conditions=react-server --env-file-if-exists=.env.local scripts/guides-partner.ts",
     "eval:paid": "node --experimental-strip-types --no-warnings --conditions=react-server --import ./scripts/alias-register.mjs --env-file-if-exists=.env.local scripts/eval-paid.ts",
+    "load:test": "node --experimental-strip-types --no-warnings --conditions=react-server --import ./scripts/alias-register.mjs --env-file-if-exists=.env.local scripts/load-test.ts",
     "test:security": "node --experimental-strip-types --no-warnings scripts/test-security.ts",
     "test:admin-login": "node --experimental-transform-types --no-warnings --conditions=react-server --import ./scripts/alias-register.mjs scripts/test-admin-login.ts",
     "catalog:verify": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/catalog-verify.ts",

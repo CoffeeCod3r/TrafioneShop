@@ -435,6 +435,10 @@ export type Database = {
       restore_pack_search: { Args: { p_id: string }; Returns: undefined };
       record_unknown_keywords: { Args: { p_words: string[] }; Returns: undefined };
       refresh_product_stats: { Args: Record<string, never>; Returns: undefined };
+      recommend_candidates: {
+        Args: { filters: Json };
+        Returns: RecommendPoolRow[];
+      };
       recommend_pool: {
         Args: { p_min_price: number; p_max_price: number; p_network_domains: string[]; p_limit?: number; p_tags?: string[]; p_recipient?: string; p_fresh_days?: number };
         Returns: RecommendPoolRow[];

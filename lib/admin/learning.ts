@@ -50,10 +50,9 @@ export async function getLearningStats(since: string): Promise<LearningStats> {
   const interestVotes = new Map<string, { down: number; votes: number }>();
   const resultIds = [...new Set(real.map((vote) => vote.result_id))].slice(0, 500);
   const answers = new Map<string, string[]>();
-  for (const id of resultIds) {
-    const result = await repos.results.getById(id);
-    const interests = (result?.answers as { interests?: unknown } | null)?.interests;
-    if (Array.isArray(interests)) answers.set(id, interests.filter((item): item is string => typeof item === "string"));
+  for (const result of await repos.results.getByIds(resultIds)) {
+    const interests = (result.answers as { interests?: unknown } | null)?.interests;
+    if (Array.isArray(interests)) answers.set(result.id, interests.filter((item): item is string => typeof item === "string"));
   }
   for (const vote of real) {
     for (const interest of answers.get(vote.result_id) ?? []) {

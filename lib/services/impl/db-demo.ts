@@ -606,6 +606,7 @@ export function createDemoRepos(): Repos {
           return result;
         }),
       getById: (id) => read((data) => data.results.find((result) => result.id === id) ?? null),
+      getByIds: (ids) => read((data) => data.results.filter((result) => ids.includes(result.id))),
       update: (id, patch) =>
         write((data) => {
           const result = data.results.find((item) => item.id === id);

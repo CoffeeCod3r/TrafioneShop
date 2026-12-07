@@ -1,7 +1,8 @@
-import type { CatalogCheckRunRow, ProductRow, ProductStatsRow, WarmResultRow } from "../../db.ts";
+import type { CatalogCheckRunRow, ProductRow, ProductStatsRow, RecommendPoolRow, WarmResultRow } from "../../db.ts";
 import { FRESH_DAYS_BY_NETWORK } from "../../catalog-build/coverage.ts";
 import { isTestTraffic } from "../../mode.ts";
-import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos } from "../db.ts";
+import type { CheckableProduct, PoolCoverageRow, RecommendPoolQuery, RecTagSource, Repos } from "../db.ts";
+import { createPoolCache } from "./pool-cache.ts";
 import { getSupabase } from "./supabase.ts";
 
 const UPSERT_CHUNK = 500;
@@ -15,6 +16,59 @@ function fail(action: string, error: { code?: string } | null): never {
 /** Postgres array literal. Values are ALLOWED_TAGS; quoting handles Polish characters. */
 function pgArray(values: readonly string[]): string {
   return `{${values.map((value) => `"${value.replace(/["\\]/g, "")}"`).join(",")}}`;
+}
+
+/** One cache per server instance: the same filters within 10 minutes do not query the database again. */
+const poolCache = createPoolCache<RecommendPoolRow[]>();
+
+async function queryPool({ minPrice, maxPrice, networkDomains, limit, tags, recipient, freshWithinDays, ranking }: RecommendPoolQuery): Promise<RecommendPoolRow[]> {
+  let response = ranking
+    ? await getSupabase().rpc("recommend_candidates", {
+        filters: {
+          min_price: minPrice,
+          max_price: maxPrice,
+          range_low: ranking.rangeLow,
+          network_domains: [...networkDomains],
+          interests: [...ranking.interests],
+          lifestyle_interests: [...ranking.lifestyleInterests],
+          related: [...ranking.related],
+          avoid: [...ranking.avoid],
+          recipients: [...ranking.recipients],
+          click_recipient: recipient ?? null,
+          styles: [...ranking.styles],
+          occasions: [...ranking.occasions],
+          gender: ranking.gender,
+          age: ranking.age,
+          lifestyle: ranking.lifestyle,
+          gift_type: ranking.giftType,
+          exclude_ids: [...(ranking.excludeIds ?? [])],
+          fresh_days: freshWithinDays ?? null,
+        },
+      })
+    : null;
+  // PGRST202 = the function does not exist (migration 20261207010000 not applied yet): the whole pool still works.
+  if (!response || response.error?.code === "PGRST202") {
+    response = await getSupabase().rpc("recommend_pool", {
+      p_min_price: minPrice,
+      p_max_price: maxPrice,
+      p_network_domains: [...networkDomains],
+      p_limit: limit,
+      ...(tags && tags.length > 0 ? { p_tags: [...tags] } : {}),
+      ...(recipient ? { p_recipient: recipient } : {}),
+      ...(freshWithinDays ? { p_fresh_days: freshWithinDays } : {}),
+    });
+  }
+  if (response.error) fail("Recommendation pool query", response.error);
+  return (response.data ?? []).map((row) => ({
+    ...row,
+    price_pln: Number(row.price_pln),
+    clicks_30d: Number(row.clicks_30d),
+    clicks_recipient_30d: Number(row.clicks_recipient_30d ?? 0),
+    impressions: Number(row.impressions ?? 0),
+    stat_clicks: Number(row.stat_clicks ?? 0),
+    thumbs_up: Number(row.thumbs_up ?? 0),
+    thumbs_down: Number(row.thumbs_down ?? 0),
+  }));
 }
 
 /** Fetches every row of a paginated query (PostgREST returns max 1000 rows per request). */
@@ -448,28 +502,7 @@ export function createRealRepos(): Repos {
         if (error) fail("Candidate query", error);
         return data;
       },
-      async recommendPool({ minPrice, maxPrice, networkDomains, limit, tags, recipient, freshWithinDays }) {
-        const { data, error } = await db().rpc("recommend_pool", {
-          p_min_price: minPrice,
-          p_max_price: maxPrice,
-          p_network_domains: [...networkDomains],
-          p_limit: limit,
-          ...(tags && tags.length > 0 ? { p_tags: [...tags] } : {}),
-          ...(recipient ? { p_recipient: recipient } : {}),
-          ...(freshWithinDays ? { p_fresh_days: freshWithinDays } : {}),
-        });
-        if (error) fail("Recommendation pool query", error);
-        return (data ?? []).map((row) => ({
-          ...row,
-          price_pln: Number(row.price_pln),
-          clicks_30d: Number(row.clicks_30d),
-          clicks_recipient_30d: Number(row.clicks_recipient_30d ?? 0),
-          impressions: Number(row.impressions ?? 0),
-          stat_clicks: Number(row.stat_clicks ?? 0),
-          thumbs_up: Number(row.thumbs_up ?? 0),
-          thumbs_down: Number(row.thumbs_down ?? 0),
-        }));
-      },
+      recommendPool: (query) => poolCache(JSON.stringify(query), () => queryPool(query)),
       async getByIds(ids) {
         if (ids.length === 0) return [];
         const { data, error } = await db().from("products").select("*").in("id", [...ids]);
@@ -521,6 +554,16 @@ export function createRealRepos(): Repos {
         const { data, error } = await db().from("results").select("*").eq("id", id).maybeSingle();
         if (error) fail("Loading result", error);
         return data;
+      },
+      async getByIds(ids) {
+        const rows = [];
+        // Chunks keep the request address short.
+        for (let from = 0; from < ids.length; from += UPDATE_CHUNK) {
+          const { data, error } = await db().from("results").select("*").in("id", ids.slice(from, from + UPDATE_CHUNK));
+          if (error) fail("Loading results", error);
+          rows.push(...data);
+        }
+        return rows;
       },
       async update(id, patch) {
         const { error } = await db().from("results").update(patch).eq("id", id);
