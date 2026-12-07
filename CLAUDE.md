@@ -11,6 +11,10 @@ about the recipient and can optionally add a photo of them.
   product is a partner one. Feed products store our category from their tags (`lib/catalog/pool-category.ts`; the raw
   feed category goes to `crawl_category`). Partner shops are in `allowed_shops` with `has_affiliate` + `deeplink_template`
   (`{url}` Awin, `{url_b64}` WebePartners): `/go` and `/go/w` turn plain addresses in them into partner links.
+  The quiz budget is a HARD upper limit everywhere ("do 50 zł" = at most 50.00 zł). The range is 40–100% of it and
+  widens downwards only (-15%, -30%, then any cheaper); the result page then shows a notice (`budgetNotice`).
+  On the `ai_pick` path the AI choice is then made diverse (`enforceDiversity`): max 2 products per shop and min 3
+  categories in the top 5, free places filled from the algorithm ranking.
   Older modes, `SOURCE_MODE` (env):
   - `web` (until 2026-12-04): the AI searches trusted Polish shops with the same
     web search as the paid one (`lib/search/core.ts`, prompt C with a product count): exactly 5 verified products,

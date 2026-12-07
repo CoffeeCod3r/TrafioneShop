@@ -3,17 +3,18 @@
  * and the gates' storage). Shared by /api/analyze and `npm run eval:free`, so the eval measures the real code.
  *   algo     quiz only                                  -> no AI
  *   algo_kw  description fully recognized (keywords.ts)  -> no AI
- *   ai_pick  photo, or unknown words in the description  -> one Haiku call choosing 5 of the top 25
+ *   ai_pick  photo, or unknown words in the description  -> one Haiku call choosing 5 of the top 25, then max 2 per
+ *            shop and min 3 categories (score.ts enforceDiversity)
  * Shared with Node scripts: relative imports with `.ts` extensions only.
  */
 import type { FreeSource } from "../db.ts";
 import type { QuizAnswers } from "../quiz/schema.ts";
 import type { UsageEntry } from "../search/core.ts";
-import { completePicks, FREE_PICK_COUNT, type FreePick, type FreePickCandidate, type FreePickResult } from "./ai-pick.ts";
+import { FREE_PICK_COUNT, type FreePick, type FreePickCandidate, type FreePickResult } from "./ai-pick.ts";
 import type { FreePickPhoto } from "./ai-pick-call.ts";
 import { parseDescription, type ParsedDescription } from "./keywords.ts";
 import { choosePath, type FreePath } from "./path.ts";
-import { aiCandidates, applyDescription, profileText, recommend, wantedFromQuiz, type Recommendation, type Wanted } from "./score.ts";
+import { aiCandidates, applyDescription, enforceDiversity, profileText, reasonFor, recommend, wantedFromQuiz, type Recommendation, type Wanted } from "./score.ts";
 
 /** Shown when a child's photo was not analyzed (same text as lib/analyze/schema.ts CHILD_PHOTO_NOTICE). */
 export const CHILD_NOTICE = "Nie analizujemy zdjęć dzieci, dobierzemy prezent na podstawie odpowiedzi";
@@ -45,6 +46,16 @@ export type PipelineResult = {
   /** Candidates sent to the AI (ai_pick only), for the eval report. */
   aiCandidates: number;
 };
+
+/** The AI's choice made diverse (shops, categories); free places come from the algorithm's ranking. */
+function diverseAiPicks(aiPicks: FreePick[], recommendation: Recommendation, wanted: Wanted): FreePick[] {
+  const chosen = aiPicks.flatMap((pick) => recommendation.ranked.find((item) => item.row.id === pick.productId) ?? []);
+  const reasons = new Map(aiPicks.map((pick) => [pick.productId, pick.reason]));
+  return enforceDiversity(chosen, recommendation.ranked).map((item) => ({
+    productId: item.row.id,
+    reason: reasons.get(item.row.id) ?? reasonFor(item, wanted),
+  }));
+}
 
 function aiSummary(picks: FreePick[], recommendation: Recommendation): string {
   const first = picks[0];
@@ -104,7 +115,7 @@ export async function runPipeline(
       // A child's photo is not analyzed: the algorithm's picks (built from the answers only) are shown instead.
       return { ...fallback, usage: ai.usage, notice: CHILD_NOTICE };
     }
-    const picks = completePicks(ai.picks, recommendation.picks);
+    const picks = diverseAiPicks(ai.picks, recommendation, wanted);
     return { ...fallback, freeSource: "ai_pick", picks, summary: aiSummary(picks, recommendation), usage: ai.usage };
   } catch (error) {
     deps.log?.("free_pick.failed", { name: error instanceof Error ? error.name : "unknown" });

@@ -70,7 +70,7 @@ check(wanted.occasions[0] === "christmas", "święta -> okazja christmas");
 
 console.log("\nTwarde filtry");
 const range = score.band(100, score.BAND_STRICT);
-check(range.min === 34 && range.max === 115, `pasmo ±15% dla 100 zł: ${range.min}-${range.max}`);
+check(range.min === 34 && range.max === 100, `poszerzenie -15% tylko w dół dla 100 zł: ${range.min}-${range.max}`);
 const male = row({ gender: "m", interests: ["koty"] });
 const kids = row({ age_max: 8, interests: ["koty", "książki"] });
 const avoided = row({ interests: ["koty", "kawa"] });
@@ -96,7 +96,7 @@ const withRecipient = score.scoreRow(row({ interests: ["koty"], rec_tags: { inte
 check(withRecipient.score - interestOnly.score === 2, "odbiorca +2");
 check(nothing.score < interestOnly.score, "bez dopasowań niżej");
 const mid = score.scoreRow(row({ interests: ["koty"], price_pln: 70 }), wanted, rand);
-const edge = score.scoreRow(row({ interests: ["koty"], price_pln: 112 }), wanted, rand);
+const edge = score.scoreRow(row({ interests: ["koty"], price_pln: 100 }), wanted, rand);
 check(mid.score > edge.score, "cena blisko środka budżetu wyżej");
 const owned = score.scoreRow(row({ interests: ["kawa"], name: "Ekspres do kawy" }), { ...wanted, owned: score.ownedStems("ma już ekspres") }, rand);
 const notOwned = score.scoreRow(row({ interests: ["kawa"], name: "Młynek do kawy" }), { ...wanted, owned: score.ownedStems("ma już ekspres") }, rand);
@@ -124,16 +124,54 @@ const oneCategory = score.pickDiverse(score.rankPool(sameCat, wanted, "s"));
 check(oneCategory.length === 5, "gdy kategoria jedna, limit kategorii puszcza (nadal 5)");
 
 console.log("\nFallback < 5");
-const thin = [row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 60 }), row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 125 })];
+const thin = [row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 60 }), row({ interests: ["koty"], styles: ["praktyczny"], price_pln: 30 })];
 const filler = [row({ interests: ["wędkarstwo"], price_pln: 90, clicks_30d: 9 }), row({ interests: ["wędkarstwo"], price_pln: 50, clicks_30d: 1 })];
 const far = [row({ interests: ["wędkarstwo"], price_pln: 10 }), row({ interests: ["wędkarstwo"], price_pln: 12 })];
 const fallbackRanked = score.rankPool([...thin, ...filler, ...far], wanted, "s");
-check(fallbackRanked[0].level === 1 && fallbackRanked[1].level === 2, "najpierw ±15%, potem ±30%");
+check(fallbackRanked[0].level === 1 && fallbackRanked[1].level === 2, "najpierw przedział z budżetu, potem tańsze (-30%)");
 check(fallbackRanked[2].row.clicks_30d === 9, "potem bestsellery (kliknięcia 30 dni)");
 check(score.pickDiverse(fallbackRanked).length === 5, "nigdy pusta: 5 z poszerzeniem do każdej ceny");
 const noStyle = score.rankPool([row({ interests: ["koty"], price_pln: 70 })], wanted, "s");
 check(noStyle[0].level === 3, "bez stylu: poziom 3 (odpuszczone style)");
 check(score.pickDiverse([], 5).length === 0, "pusta pula -> pusta lista bez błędu");
+
+console.log("\nBudżet: górna granica jest twarda");
+{
+  const small = { ...wanted, budget: 50 };
+  const make = (price_pln: number) => row({ interests: ["koty"], styles: ["praktyczny"], price_pln });
+  const [at, over, wayOver] = [make(50), make(50.01), make(57)];
+  const kept = score.rankPool([over, at, wayOver], small, "s");
+  check(kept.length === 1 && kept[0].row.id === at.id, "do 50 zł: 50,00 zostaje, 50,01 i 57 odpadają na każdym poziomie");
+  check(score.band(50, score.BAND_WIDE).max === 50 && score.band(50, score.BAND_WIDE).min === 14, "poszerzenie -30% nie rusza górnej granicy");
+  const [inRange, slightly, further] = [make(25), make(18), make(15)];
+  const order = score.rankPool([further, slightly, inRange], small, "s").map((item) => item.row.price_pln).join();
+  check(order === "25,18,15", `najpierw przedział, potem -15%, potem -30% (${order})`);
+  check(score.budgetNotice([20, 45, 50], 50) === null, "wszystko w przedziale: bez komunikatu");
+  check(score.budgetNotice([19.99, 45], 50)?.includes("tańsze niż 20 zł") === true, "tańsze niż przedział: komunikat o poszerzeniu");
+  check(score.budgetNotice([5], null) === null, "wynik bez budżetu: bez komunikatu");
+}
+
+console.log("\nRóżnorodność wyboru AI (enforceDiversity)");
+{
+  const item = (merchant: string, category: string) => score.scoreRow(row({ interests: ["koty"], merchant, category }), wanted, rand);
+  const shops = (list: { row: { merchant: string } }[]) => Math.max(...list.map((one) => list.filter((two) => two.row.merchant === one.row.merchant).length));
+  const categories = (list: { row: { category: string | null } }[]) => new Set(list.map((one) => one.row.category)).size;
+  const oneShop = Array.from({ length: 5 }, (_, index) => item("jeden.pl", `k${index}`));
+  const spare = Array.from({ length: 4 }, (_, index) => item(`s${index}.pl`, `z${index}`));
+  const byShop = score.enforceDiversity(oneShop, [...oneShop, ...spare]);
+  check(byShop.length === 5 && shops(byShop) === 2, "5 z jednego sklepu -> zostają 2, reszta z rankingu");
+  check(byShop.slice(0, 2).every((one, index) => one === oneShop[index]) && byShop.slice(2).every((one, index) => one === spare[index]), "kolejność AI zachowana, dopełnienie wg rankingu");
+  const mugs = Array.from({ length: 5 }, (_, index) => item(`m${index}.pl`, "kubki"));
+  const byCategory = score.enforceDiversity(mugs, [...mugs, ...spare]);
+  check(byCategory.length === 5 && categories(byCategory) === 3 && byCategory.filter((one) => one.row.category === "kubki").length === 3, "5 z jednej kategorii -> min. 3 kategorie");
+  const fine = [item("a.pl", "x"), item("a.pl", "x"), item("b.pl", "y"), item("b.pl", "y"), item("c.pl", "z")];
+  check(score.enforceDiversity(fine, [...spare, ...fine]).every((one, index) => one === fine[index]), "wybór spełniający zasady zostaje bez zmian");
+  check(score.enforceDiversity(mugs, mugs).length === 5, "pula z jedną kategorią: reguła kategorii puszcza (nadal 5)");
+  const onlyShop = score.enforceDiversity(oneShop, oneShop);
+  check(onlyShop.length === 5, "pula z jednym sklepem: reguła sklepu puszcza (nadal 5)");
+  const short = score.enforceDiversity([mugs[0]], [...mugs, ...spare]);
+  check(short.length === 5 && short[0] === mugs[0] && categories(short) >= 3, "AI zwróciło 1 pozycję: reszta z rankingu, z zachowaniem zasad");
+}
 
 console.log("\nUzasadnienie z szablonu");
 const reason = score.reasonFor(score.scoreRow(row({ interests: ["koty"], styles: ["praktyczny"] }), wanted, rand), wanted);
@@ -210,8 +248,6 @@ const v1 = aiPick.validateFreePicks(
 check(v1.valid && v1.picks.map((pick) => pick.productId).join() === "c3,c5", "id spoza listy, 0 i powtórka odrzucone");
 check(v1.picks[1].reason.length <= 120, "uzasadnienie przycięte do 120 znaków");
 check(!aiPick.validateFreePicks({ foo: 1 }, cands).valid, "zły kształt odpowiedzi -> nieważna (jedna ponowna próba)");
-const filled = aiPick.completePicks(v1.picks, cands.slice(0, 5).map((item) => ({ productId: item.id, reason: "algo" })));
-check(filled.length === 5 && filled[0].productId === "c3" && new Set(filled.map((pick) => pick.productId)).size === 5, "brakujące miejsca uzupełnione z rankingu algorytmu, bez powtórek");
 const userText = aiPick.buildUserText({ ...answers, description: "lubi <script> koty ".repeat(30) }, cands, false);
 check(!userText.includes("<script>") && /<opis_od_uzytkownika>[^<]{0,200}<\/opis_od_uzytkownika>/.test(userText), "opis bez nawiasów ostrych, max 200 znaków");
 check(userText.split("\n").some((line) => line.startsWith("1|Kandydat 1|koty|50 zł")), "kandydaci jako linie nr|nazwa|tagi|cena");
@@ -251,6 +287,12 @@ check(p2.path === "algo_kw" && aiCalls === 0, "opis rozpoznany -> algo_kw, 0 wyw
 const p3 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
 check(p3.path === "ai_pick" && p3.freeSource === "ai_pick" && aiCalls === 1 && p3.picks.length === 5, "nierozpoznany opis -> ai_pick, 1 wywołanie, 5 propozycji");
 check(p3.aiCandidates > 5 && p3.aiCandidates <= 25, `do AI max 25 kandydatów (${p3.aiCandidates})`);
+check(p3.picks[0].reason === "Wybrane przez AI." && new Set(p3.picks.map((pick) => pick.productId)).size === 5, "wybór AI pierwszy, brakujące miejsca z rankingu, bez powtórek");
+const shopCounts = new Map<string, number>();
+const pickedRows = p3.picks.map((pick) => p3.recommendation.ranked.find((item) => item.row.id === pick.productId)!.row);
+for (const picked of pickedRows) shopCounts.set(picked.merchant, (shopCounts.get(picked.merchant) ?? 0) + 1);
+check(Math.max(...shopCounts.values()) <= 2 && new Set(pickedRows.map((picked) => picked.category)).size >= 3, "ai_pick: max 2 z jednego sklepu i min. 3 kategorie");
+check(pickedRows.every((picked) => picked.price_pln <= demoAnswers.budget), "ai_pick: nic powyżej budżetu");
 const p4 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: failingAi, aiGate: gateOk });
 check(p4.freeSource === "ai_fallback" && p4.picks.length === 5 && p4.usage.length === 0, "błąd/timeout AI -> wynik algorytmu (5 propozycji)");
 aiCalls = 0;

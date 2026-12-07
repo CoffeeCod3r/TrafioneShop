@@ -150,24 +150,26 @@ section("Free results: never fewer than 5, widening, niche bonus");
   const wanted = score.wantedFromQuiz(answers);
   check(wanted.related.includes("herbata") && !wanted.related.includes("kawa"), "related interests of kawa include herbata");
 
-  // 2 products in the strict band, 1 in the wide band (125 zł), 2 related (herbata), then unrelated ones.
+  // 2 products in the budget range, 1 below it (30 zł), 2 related (herbata), then unrelated ones.
   const rows = [
-    poolRow(["kawa"], 60), poolRow(["kawa"], 90), poolRow(["kawa"], 125),
+    poolRow(["kawa"], 60), poolRow(["kawa"], 90), poolRow(["kawa"], 30),
     poolRow(["herbata"], 70), poolRow(["herbata"], 80),
-    poolRow(["wędkarstwo"], 75, { clicks_30d: 3 }), poolRow(["wędkarstwo"], 55, { clicks_30d: 1, clicks_recipient_30d: 5 }), poolRow(["wędkarstwo"], 400),
+    poolRow(["wędkarstwo"], 75, { clicks_30d: 3 }), poolRow(["wędkarstwo"], 55, { clicks_30d: 1, clicks_recipient_30d: 5 }), poolRow(["wędkarstwo"], 10),
   ];
   const ranked = score.rankPool(rows, wanted, "seed");
   const levels = ranked.map((item) => item.level);
-  check(levels.slice(0, 3).join() === "1,1,2", "levels 1,1 (±15 %) then 2 (±30 %) come first");
+  check(levels.slice(0, 3).join() === "1,1,2", "levels 1,1 (budget range) then 2 (widened down) come first");
   check(ranked[3].level === 4 && ranked[4].level === 4, "then RELATED interests (level 4)");
   check(ranked[5].level === 5 && ranked[5].row.clicks_recipient_30d === 5, "then bestsellers of this recipient first (level 5)");
-  check(ranked.at(-1)?.level === 6, "any price is the last level (6)");
+  check(ranked.at(-1)?.level === 6, "any price up to the budget is the last level (6)");
   const top = score.pickDiverse(ranked);
   check(top.length === 5 && top.filter((item) => item.level <= 2).length === 3, "5 picks: the 3 direct matches stay on top, the list is filled by widening");
   check(score.reasonFor(ranked[3], wanted).startsWith("Pomysł blisko"), "related pick gets an honest template reason");
 
+  check(score.rankPool([poolRow(["kawa"], 100.01), poolRow(["kawa"], 400)], wanted, "o").length === 0, "above the budget: never ranked, at any level");
+
   // A thin pool still gives 5 whenever it holds 5 products.
-  const thin = [poolRow(["kawa"], 90), poolRow(["wędkarstwo"], 20), poolRow(["wędkarstwo"], 500), poolRow(["sport"], 700), poolRow(["sport"], 40)];
+  const thin = [poolRow(["kawa"], 90), poolRow(["wędkarstwo"], 20), poolRow(["wędkarstwo"], 5), poolRow(["sport"], 10), poolRow(["sport"], 40)];
   check(score.pickDiverse(score.rankPool(thin, wanted, "x")).length === 5, "a pool of 5 unrelated products still gives 5");
 
   // Niche bonus: same interest, same price: the niche shop ranks first.

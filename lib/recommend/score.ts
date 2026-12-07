@@ -1,22 +1,25 @@
 /**
  * Free "algorithm first" recommendation: one SQL query (recommend_pool) + plain TypeScript, no AI.
  *
- * Hard filters: budget band (±15 %, then ±30 %), in stock, shop allowed (allowed_shops or affiliate network, the
- * /go rule), link verified, age and gender compatible ('any' always is), no children's items for adults,
- * no avoided interests.
+ * Hard filters: never above the budget ("do 50 zł" = at most 50.00 zł), in stock, shop allowed (allowed_shops or
+ * affiliate network, the /go rule), link verified, age and gender compatible ('any' always is), no children's items
+ * for adults, no avoided interests.
  * Score: interests x3 (quiz and description), recipients x2, styles x2, occasions x1, lifestyle/gift-type fit +1,
  * a bonus for a price near the middle of the budget, owned items -4, and a small jitter seeded with the result id
  * (a new search shows other picks; the same result link always shows the same ones, since it is stored).
  * A product of a niche shop (allowed_shops.tier = niche) that matches an interest gets a bonus (WEIGHTS.niche).
  * Diversity: at most 1 product per category and 2 per shop in the top 5.
- * Never fewer than 5 while the pool has products, widening step by step:
- *   level 1  budget ±15 %, an interest match (and a style match when styles are wanted)
- *   level 2  the same in the ±30 % band
- *   level 3  any interest match in the ±30 % band (styles dropped)
- *   level 4  RELATED interests ("kawa" -> "herbata") in the ±30 % band
- *   level 5  recipient bestsellers: the rest of the ±30 % band, most clicked first (clicks on results for this recipient
- *            count first, then all clicks)
- *   level 6  any price up to the band's top
+ * The budget range is 40-100 % of the chosen budget. Widening goes DOWN only (all quiz budgets have an upper
+ * limit): -15 %, then -30 % of the range's lower end. The result page says so when it shows cheaper products.
+ * Never fewer than 5 while the pool has products within the budget, widening step by step:
+ *   level 1  the budget range, an interest match (and a style match when styles are wanted)
+ *   level 2  the same, widened down to -30 %
+ *   level 3  any interest match in the widened range (styles dropped)
+ *   level 4  RELATED interests ("kawa" -> "herbata") in the widened range
+ *   level 5  recipient bestsellers: the rest of the widened range, most clicked first (clicks on results for this
+ *            recipient count first, then all clicks)
+ *   level 6  any price up to the budget
+ * Inside a level the budget range goes first, then -15 %, then -30 %.
  * The commission never influences anything here (see /jak-zarabiamy).
  * Shared with Node scripts: relative imports with `.ts` extensions only.
  */
@@ -208,9 +211,18 @@ export function budgetRange(budget: number): { low: number; high: number; mid: n
   return { low, high: budget, mid: (low + budget) / 2 };
 }
 
+/** The budget range widened by `widen` (a share) downwards only: the budget itself is a hard upper limit. */
 export function band(budget: number, widen: number): { min: number; max: number } {
   const { low, high } = budgetRange(budget);
-  return { min: Math.floor(low * (1 - widen) * 100) / 100, max: Math.ceil(high * (1 + widen) * 100) / 100 };
+  return { min: Math.floor(low * (1 - widen) * 100) / 100, max: high };
+}
+
+/** Shown on a result that holds products cheaper than the budget range (the range had to be widened). */
+export function budgetNotice(prices: readonly number[], budget: number | null): string | null {
+  if (budget === null) return null;
+  const { low } = budgetRange(budget);
+  if (!prices.some((price) => price < low)) return null;
+  return `Żeby pokazać więcej pasujących pomysłów, dodaliśmy też prezenty tańsze niż ${low} zł. Żaden nie przekracza ${budget} zł.`;
 }
 
 /** Tags of a pool row: the stored rec_tags once tagged, the rules meanwhile; catalog tags always count as interests. */
@@ -276,17 +288,20 @@ const inBand = (row: RecommendPoolRow, range: { min: number; max: number }) => r
 /** Orders the pool by fallback level (see the file header), then score. */
 export function rankPool(rows: RecommendPoolRow[], wanted: Wanted, seed: string): Scored[] {
   const random = seededRandom(seed);
+  const range = band(wanted.budget, 0);
   const strict = band(wanted.budget, BAND_STRICT);
   const wide = band(wanted.budget, BAND_WIDE);
+  // 0 = in the budget range, then how far below it.
+  const widening = (row: RecommendPoolRow) => (inBand(row, range) ? 0 : inBand(row, strict) ? 1 : 2);
   const scored = rows
-    .filter((row) => passesPersonFilters(row, wanted))
+    .filter((row) => row.price_pln <= wanted.budget && passesPersonFilters(row, wanted))
     .map((row) => scoreRow(row, wanted, random))
     .filter((item) => !item.tags.interests.some((tag) => wanted.avoid.includes(tag)));
 
   for (const item of scored) {
     const interestHits = item.matched.interests.length;
     const styleOk = wanted.styles.length === 0 || item.matched.styles.length > 0 || interestHits >= 2;
-    if (interestHits > 0 && styleOk && inBand(item.row, strict)) item.level = 1;
+    if (interestHits > 0 && styleOk && inBand(item.row, range)) item.level = 1;
     else if (interestHits > 0 && styleOk && inBand(item.row, wide)) item.level = 2;
     else if (interestHits > 0 && inBand(item.row, wide)) item.level = 3;
     else if (item.matched.related.length > 0 && inBand(item.row, wide)) item.level = 4;
@@ -296,6 +311,7 @@ export function rankPool(rows: RecommendPoolRow[], wanted: Wanted, seed: string)
   return scored.sort(
     (a, b) =>
       a.level - b.level ||
+      widening(a.row) - widening(b.row) ||
       (a.level >= 5 ? (b.row.clicks_recipient_30d ?? 0) - (a.row.clicks_recipient_30d ?? 0) || b.row.clicks_30d - a.row.clicks_30d : 0) ||
       b.score - a.score ||
       a.row.id.localeCompare(b.row.id),
@@ -323,6 +339,35 @@ export function pickDiverse(ranked: Scored[], count = TOP_N, perCategory = 1, pe
       const sameCategory = picked.filter((pick) => categoryOf(pick.row) === categoryOf(item.row)).length;
       const sameShop = picked.filter((pick) => shopOf(pick.row) === shopOf(item.row)).length;
       if (sameCategory < limits.category && sameShop < limits.shop) picked.push(item);
+    }
+  }
+  return picked;
+}
+
+export const MAX_PER_SHOP = 2;
+export const MIN_CATEGORIES = 3;
+
+/**
+ * Diversity of an AI choice: at most MAX_PER_SHOP products of one shop and at least MIN_CATEGORIES categories among
+ * `count`. The preferred (AI) picks stay in their order while they fit; the free places come from the algorithm's
+ * ranking. When the pool cannot satisfy a rule, the category rule is relaxed first, then the shop rule.
+ */
+export function enforceDiversity(preferred: Scored[], ranked: Scored[], count = TOP_N): Scored[] {
+  const passes = [
+    { shop: MAX_PER_SHOP, categories: MIN_CATEGORIES },
+    { shop: MAX_PER_SHOP, categories: 0 },
+    { shop: Number.POSITIVE_INFINITY, categories: 0 },
+  ];
+  const picked: Scored[] = [];
+  for (const limits of passes) {
+    for (const item of [...preferred, ...ranked]) {
+      if (picked.length >= count) return picked;
+      if (picked.some((pick) => pick.row.id === item.row.id)) continue;
+      if (picked.filter((pick) => shopOf(pick.row) === shopOf(item.row)).length >= limits.shop) continue;
+      // The places left after this one must still be enough for the missing categories.
+      const categories = new Set([...picked, item].map((pick) => categoryOf(pick.row))).size;
+      if (limits.categories - categories > count - picked.length - 1) continue;
+      picked.push(item);
     }
   }
   return picked;
@@ -399,7 +444,7 @@ export type Recommendation = {
 
 /**
  * Runs the algorithm. `seed` is the id of the result being created. One query; a second one only when the
- * ±30 % band holds fewer than 5 products (then any price up to the band's top).
+ * widened range holds fewer than 5 products (then any price up to the budget).
  */
 export async function recommend(wanted: Wanted, seed: string): Promise<Recommendation> {
   const started = performance.now();
@@ -425,7 +470,7 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
   };
 }
 
-/** A match: an interest (levels 1-3) or a related interest (level 4) inside the ±30 % band. */
+/** A match: an interest (levels 1-3) or a related interest (level 4) inside the widened range. */
 export const MATCH_MAX_LEVEL = 4;
 
 /**

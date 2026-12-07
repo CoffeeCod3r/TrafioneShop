@@ -22,6 +22,7 @@ import { getOffersQuote } from "@/lib/offers-server";
 import { getPackFromCookies } from "@/lib/packs";
 import { canUsePayments } from "@/lib/payments-gate";
 import { getCatalogScope } from "@/lib/catalog/stats";
+import { budgetNotice } from "@/lib/recommend/score";
 import { getResultView } from "@/lib/results";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -97,6 +98,7 @@ async function ResultContent({ params, searchParams }: PageProps) {
   // The algorithm-first paths (lib/recommend) also show checked pool products; ai_pick = the AI chose among them.
   const warmSource = ["warm", "algo", "algo_kw", "ai_pick", "ai_fallback", "ai_budget", "ai_limit"].includes(result.free_source ?? "");
   const aiPicked = result.free_source === "ai_pick";
+  const widenedNotice = budgetNotice(products.map((product) => product.price_pln), result.budget_pln);
 
   return (
     <div className="flex flex-col gap-8 py-6">
@@ -147,6 +149,13 @@ async function ResultContent({ params, searchParams }: PageProps) {
         {(warmSource || !webSource || hasAffiliate) && (
           <p className="text-xs text-muted-foreground">
             Linki partnerskie: przy zakupie dostajemy prowizję, cena się dla Ciebie nie zmienia.
+          </p>
+        )}
+
+        {widenedNotice && (
+          <p className="flex items-start gap-2 rounded-xl bg-secondary p-4 text-sm">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {widenedNotice}
           </p>
         )}
 
