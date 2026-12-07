@@ -112,6 +112,30 @@ check(isSameSecret("a".repeat(40), "a".repeat(40)), "ten sam sekret – zgodny")
 check(!isSameSecret("a".repeat(39), "a".repeat(40)), "inna długość – niezgodny");
 check(!isSameSecret("", "a".repeat(40)) && !isSameSecret(null, "a".repeat(40)), "brak sekretu – niezgodny");
 
+console.log("\nNagłówki bezpieczeństwa (next.config.ts, build produkcyjny)");
+{
+  // The config reads the environment when it is loaded, so set it just for the import.
+  const env = process.env as Record<string, string | undefined>;
+  const saved = { NODE_ENV: env.NODE_ENV, CSP_ENFORCE: env.CSP_ENFORCE };
+  env.NODE_ENV = "production";
+  delete env.CSP_ENFORCE;
+  const { default: config } = await import("../next.config.ts");
+  const rules = (await config.headers?.()) ?? [];
+  Object.assign(env, saved);
+  const all = rules.find((rule) => rule.source === "/:path*")?.headers ?? [];
+  const value = (key: string) => all.find((header) => header.key === key)?.value ?? "";
+  const policy = value("Content-Security-Policy");
+  const directive = (name: string) => policy.split("; ").find((part) => part.startsWith(`${name} `)) ?? "";
+  check(value("Strict-Transport-Security") === "max-age=63072000; includeSubDomains; preload", "HSTS: 2 lata, subdomeny, preload");
+  check(value("Cross-Origin-Opener-Policy") === "same-origin-allow-popups", "COOP: same-origin-allow-popups");
+  check(policy !== "" && value("Content-Security-Policy-Report-Only") === "", "CSP domyślnie wymuszający");
+  check(!policy.includes("'unsafe-eval'"), "CSP bez 'unsafe-eval'");
+  check(directive("script-src").includes("https://challenges.cloudflare.com") && directive("frame-src").includes("https://challenges.cloudflare.com"), "CSP wpuszcza Turnstile");
+  check(directive("form-action").includes("https://checkout.stripe.com"), "CSP wpuszcza Stripe Checkout");
+  check(directive("connect-src").includes("https://eu.i.posthog.com") && directive("script-src").includes("https://eu-assets.i.posthog.com"), "CSP wpuszcza PostHog");
+  check(directive("img-src").includes("https:"), "CSP wpuszcza obrazki z feedów (https)");
+}
+
 const base = process.env.BASE_URL?.replace(/\/$/, "");
 if (base) {
   console.log(`\nHTTP (${base})`);
@@ -184,10 +208,15 @@ if (base) {
   check(!headers.has("x-powered-by"), "brak X-Powered-By");
   check(headers.get("x-content-type-options") === "nosniff", "X-Content-Type-Options: nosniff");
   check(headers.get("x-frame-options") === "DENY", "X-Frame-Options: DENY");
-  check((headers.get("strict-transport-security") ?? "").includes("max-age=31536000"), "Strict-Transport-Security");
+  // Hosts may append their own directives (Netlify adds preload), so compare directive by directive.
+  const hsts = headers.get("strict-transport-security") ?? "";
+  check(["max-age=63072000", "includeSubDomains", "preload"].every((part) => hsts.includes(part)), "Strict-Transport-Security (2 lata, subdomeny, preload)");
+  check(headers.get("cross-origin-opener-policy") === "same-origin-allow-popups", "Cross-Origin-Opener-Policy");
   check((headers.get("permissions-policy") ?? "").includes("camera=()"), "Permissions-Policy");
-  const csp = headers.get("content-security-policy") ?? headers.get("content-security-policy-report-only") ?? "";
-  check(csp.includes("frame-ancestors 'none'") && csp.includes("object-src 'none'"), "Content-Security-Policy (frame-ancestors, object-src)");
+  const csp = headers.get("content-security-policy") ?? "";
+  check(csp.includes("frame-ancestors 'none'") && csp.includes("object-src 'none'"), "Content-Security-Policy wymuszający (frame-ancestors, object-src)");
+  // `next dev` (recognised by the ws: source) needs 'unsafe-eval' for React Refresh.
+  if (!csp.includes(" ws:")) check(!csp.includes("'unsafe-eval'"), "Content-Security-Policy bez 'unsafe-eval'");
 } else {
   console.log("\n(Testy HTTP pominięte: ustaw BASE_URL, np. BASE_URL=http://localhost:3000)");
 }

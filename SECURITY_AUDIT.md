@@ -148,6 +148,18 @@ działanie strony. Opcje (decyzja właściciela):
 Po wdrożeniu podglądu sprawdź ocenę na <https://securityheaders.com> i <https://observatory.mozilla.org> (cel: A).
 Przy CSP w trybie Report-Only Observatory obniży ocenę za brak wymuszającego CSP – to oczekiwane.
 
+## Aktualizacja 2026-12-07: nagłówki wymuszające (gałąź `security-headers-final`)
+
+Opisy CSP „Report-Only” powyżej są historyczne. Teraz:
+- HSTS `max-age=63072000; includeSubDomains; preload`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
+- CSP wymuszający, wybrana opcja 2: `script-src` z `'unsafe-inline'`, bez `'unsafe-eval'` (nonce wyłączyłby strony
+  statyczne/PPR). `CSP_ENFORCE=false` + nowy build przywraca Report-Only.
+- Jedyne `eval` w kodzie klienta to sonda Zoda; wyłączona w `instrumentation-client.ts` (`jitless`).
+- Sprawdzone na lokalnym buildzie produkcyjnym (MOCK_MODE): quiz, wyniki, kliknięcie produktu, start płatności demo,
+  PostHog (sztuczny klucz), Turnstile (testowy klucz Cloudflare) – zero naruszeń CSP.
+- `preload` w nagłówku nie dodaje domeny do listy przeglądarek: robi to dopiero ręczne zgłoszenie na hstspreload.org
+  (trudne do cofnięcia, wymaga https na wszystkich subdomenach).
+
 ## Decyzje dla właściciela
 
 1. **Rotacja kluczy** (lista wyżej) – najpilniejsze.
