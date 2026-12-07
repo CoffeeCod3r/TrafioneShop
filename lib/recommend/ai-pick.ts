@@ -145,13 +145,3 @@ export function validateFreePicks(raw: unknown, candidates: FreePickCandidate[])
   }
   return { picks, photoShowsChild: parsed.data.photo_shows_child, valid: true };
 }
-
-/** AI picks first; missing places are filled from the algorithm's own top list (never a duplicate). */
-export function completePicks(aiPicks: FreePick[], algorithmPicks: FreePick[], count = FREE_PICK_COUNT): FreePick[] {
-  const result = [...aiPicks.slice(0, count)];
-  for (const pick of algorithmPicks) {
-    if (result.length >= count) break;
-    if (!result.some((item) => item.productId === pick.productId)) result.push(pick);
-  }
-  return result;
-}

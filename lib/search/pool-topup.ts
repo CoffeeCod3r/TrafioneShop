@@ -54,10 +54,10 @@ export function toWebPick(product: ProductRow, reason: string): WebPick | null {
 
 /**
  * Ranked pool candidates in widening stages (the free algorithm's ranking, the commission never enters it):
- *   1. budget ±15 % and an interest match,
- *   2. budget ±30 % and an interest match,
- *   3. related interests (the lifestyle's interests count as wanted too), still in the ±30 % band,
- *   4. the rest of the ±30 % band (other categories).
+ *   1. the budget range (40-100 %) and an interest match,
+ *   2. the range widened downwards (-30 %) and an interest match,
+ *   3. related interests (the lifestyle's interests count as wanted too), still in the widened range,
+ *   4. the rest of the widened range (other categories).
  * Returns the candidates in that order, each with its stage.
  */
 export function stagedCandidates(
