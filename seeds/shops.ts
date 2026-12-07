@@ -101,6 +101,12 @@ export const SHOP_SEEDS: ShopSeed[] = [
   category("wittchen.com", "Wittchen", ["torby", "moda", "premium"]),
   category("modivo.pl", "Modivo", ["moda", "torby"]),
   category("reserved.com", "Reserved", ["moda"]),
+  // --- moda alternatywna: streetwear, vintage, gotycka biżuteria ---
+  category("sklep.sizeer.com", "Sizeer", ["moda"]),
+  niche("srodowiskomiejskie.pl", "Środowisko Miejskie", ["moda"]),
+  niche("prosto.pl", "Prosto", ["moda"]),
+  niche("restyle.pl", "Restyle", ["biżuteria", "moda"]),
+  niche("fajneciuchy24.pl", "Fajne Ciuchy 24 (second hand / vintage)", ["moda"]),
 
   // --- niche shops ---
   niche("mangastore.pl", "Manga Store", ["anime", "komiksy"]),
