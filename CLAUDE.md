@@ -114,8 +114,8 @@ about the recipient and can optionally add a photo of them.
 
 ## Database performance (reports/db-performance.md)
 - The recommendation pool is the SQL function `recommend_candidates` (at most 200 rows: hard filters and a coarse
-  ranking mirroring the weights of `lib/recommend/score.ts`, so change both together; fallback `recommend_pool` while
-  the migration `20261207010000_recommend_performance.sql` is not applied). Cached 10 min per server instance
+  ranking mirroring the weights of `lib/recommend/score.ts`, so change both together; fallback `recommend_pool` when
+  the function is missing; migration `20261207010000_recommend_performance.sql`). Cached 10 min per server instance
   (`lib/services/impl/pool-cache.ts`). `npm run load:test` is read-only and runs against the real database.
 
 ## Security (see SECURITY_AUDIT.md)

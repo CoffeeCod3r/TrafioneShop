@@ -4,15 +4,15 @@
 
 | Co | Stan |
 | --- | --- |
-| Indeks `products (status, price_pln) where in_stock` | **założony na produkcji** (`CONCURRENTLY`, poprawny) |
-| Funkcje `recommend_pool` (szybsza) i `recommend_candidates` (max 200) | w migracji, **NIE zastosowane na produkcji** |
-| Cache 10 min, N+1, ranking przekazywany do SQL, `npm run load:test` | w kodzie na gałęzi `db-performance` |
-| Pomiar „po zmianach” i porównanie jakości top 5 | **nie zrobione** (wymagają migracji) |
+| Indeks `products (status, price_pln) where in_stock` | **na produkcji** (`CONCURRENTLY`) |
+| Funkcje `recommend_pool` (szybsza) i `recommend_candidates` (max 200) | **na produkcji** (za zgodą, po teście „przed”) |
+| Cache 10 min, N+1, ranking w SQL, `npm run load:test` | na gałęzi `db-performance`, **czeka na merge** |
+| Timeouty | **zero** w testach po zmianach |
+| Cel p95 < 1,5 s | **nieosiągnięty** dla zimnego szczytu (2,9–3,7 s); 0,4 s z cache |
 
-Zastosowanie migracji funkcji zostało zablokowane przez tryb automatyczny narzędzia (zmiana na produkcji). Trzeba ją
-wkleić w SQL Editor Supabase albo zezwolić na nią: `supabase/migrations/20261207010000_recommend_performance.sql`.
-Bez migracji kod działa dalej na starej funkcji (przełącza się na nią, gdy `recommend_candidates` nie istnieje), więc
-sam merge niczego nie psuje, ale też nie rozwiązuje problemu (pomaga tylko cache).
+Nowa `recommend_pool` daje identyczne wiersze w tej samej kolejności co stara (5 przypadków porównanych tuż przed i po
+migracji), więc kod z `main` korzysta z niej bez zmian. Dopóki gałąź nie jest scalona, produkcja nadal pobiera pełną
+pulę: 35 zapytań naraz to p95 13 s (bez błędów).
 
 ## 1. Pomiary (produkcja: 10 257 produktów, 10 026 w sprzedaży, 90 aktywnych sklepów, baza 33 MB)
 
@@ -67,7 +67,29 @@ Stan **przed** zmianami (2 serie na produkcji):
 Błędy: 31 × przekroczony limit czasu (57014), 1 × nieznany. Problem odtworzony. Ten przebieg przez kilka minut
 obciążał produkcję; po nim baza działała normalnie. Nie należy go powtarzać przed zastosowaniem migracji.
 
-Stan **po** zmianach: brak pomiaru. Cel (p95 < 1,5 s, zero timeoutów) nie jest potwierdzony.
+Stan **po** zmianach (produkcja, 35 naraz):
+
+| Przebieg | algo p50 / p95 | płatna p50 / p95 | błędy |
+| --- | --- | --- | --- |
+| tylko migracja, kod z `main` (sama pula, 1 seria) | 12,1 s / 13,0 s (pomiar wszystkich 35 zapytań) | | 0 |
+| kod z gałęzi, pierwszy test, 1 seria | 3,4 s / 3,7 s | 3,5 s / 3,6 s | 0 |
+| kod z gałęzi, seria 1 z drugiego testu (pusty cache) | 2,4 s / 2,9 s | 2,5 s / 2,8 s | 0 |
+| serie 2 i 3 (z cache) | 0,3 s / 0,4 s | 0,35 s / 0,4 s | 0 |
+
+Zero timeoutów, ale cel p95 < 1,5 s **nie jest osiągnięty** przy zimnym szczycie. `recommend_candidates` trwa ok. 90 ms
+sama, a przy 35 naraz średnio ok. 520 ms: ogranicza procesor planu Nano. Wyniki „z cache” są optymistyczne: test to
+jeden proces, a na Netlify równoległe żądania trafiają na różne instancje, więc w praktyce bliżej im do zimnego szczytu.
+
+## Jakość dopasowania: 200 kandydatów vs pełna pula
+
+| | pełna pula | 200 kandydatów |
+| --- | --- | --- |
+| algo (40 przypadków × 5 losowań): średni wynik top 5 bez losowego składnika | 8,60 | 8,97 |
+| algo: produkty w top 5 trafiające w zainteresowania | 4,67 | 4,85 |
+| płatna (12 przypadków): średni wynik 10 produktów | 7,18 | 7,31 |
+
+W żadnym przypadku algo wynik nie spadł o więcej niż 0,06; top 5 i 10 płatnych były zawsze pełne. To miara punktacji
+algorytmu, nie ocena człowieka ani sędziego AI.
 
 ## 7. Czy darmowy plan wystarczy na ok. 1 000 wizyt dziennie?
 
@@ -81,15 +103,11 @@ Plan Free (Nano): współdzielony procesor, do 0,5 GB RAM, 60 połączeń, 500 M
 - **Szczyty**: średni ruch 1000 wizyt dziennie jest mały, ale 30 zapytań naraz na współdzielonym procesorze może nie
   zmieścić się w 1,5 s nawet po zmianach.
 
-Wniosek (szacunek, do potwierdzenia testem po migracji): na spokojny ruch po migracji darmowy plan może wystarczyć;
-na kampanię albo szczyt świąteczny lepiej przejść na Pro (25 USD/mies., w tym 10 USD kredytu na compute, 250 GB
-transferu, bez wstrzymywania) z compute Micro (ok. 10 USD, 1 GB), a jeśli test nadal pokaże p95 powyżej celu, Small
-(ok. 15 USD, 2 GB). Zmiana rozmiaru to krótka przerwa (zwykle poniżej 2 minut).
-
-## Po zastosowaniu migracji
-
-1. `npm run load:test` i wpisać wyniki w punkcie 6.
-2. Porównać top 5 z 200 kandydatów z top 5 z pełnej puli (jakość dopasowania nie jest jeszcze sprawdzona).
+Wniosek: na 1 000 wizyt dziennie przy rozłożonym ruchu darmowy plan wystarczy pod względem czasu (po scaleniu gałęzi),
+transfer trzeba obserwować. Jeśli mają być szczyty po kilkadziesiąt quizów naraz (kampania, święta), darmowy plan nie
+daje p95 < 1,5 s: przejść na Pro (25 USD/mies., w tym 10 USD kredytu na compute, 250 GB transferu, bez wstrzymywania),
+zacząć od compute Micro (ok. 10 USD, 1 GB) i powtórzyć `npm run load:test`; jeśli p95 nadal powyżej celu, Small
+(ok. 15 USD, 2 GB). Czy Micro wystarczy, nie wiem bez testu. Zmiana rozmiaru to krótka przerwa (zwykle do 2 minut).
 
 ## Uwaga przed scaleniem
 
