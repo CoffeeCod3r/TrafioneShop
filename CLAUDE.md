@@ -128,7 +128,12 @@ about the recipient and can optionally add a photo of them.
 - `/go` redirects only to stored URLs on https hosts in `allowed_shops` or affiliate networks (`lib/outbound.ts`,
   `AFFILIATE_NETWORK_DOMAINS`). Server-side page fetches go through `lib/net-guard.ts` (no private hosts, https only).
 - Internal endpoints compare `CRON_SECRET` with `lib/secret.ts` (timing-safe), 401 when missing.
-- CSP is Report-Only (`next.config.ts`; `CSP_ENFORCE=true` enforces it, which needs nonces or 'unsafe-inline' first).
+- Headers (`next.config.ts`): HSTS 2 years with `includeSubDomains; preload` (every subdomain must serve https),
+  `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and an ENFORCED CSP (`CSP_ENFORCE=false` + rebuild switches
+  back to Report-Only). `script-src` has `'unsafe-inline'` (inline Next.js scripts; nonces would make static/PPR pages
+  dynamic) and never `'unsafe-eval'` outside `next dev`; `instrumentation-client.ts` sets Zod `jitless` so the browser
+  code does not try `eval`. A new external script, iframe or API host called from the browser must be added to the
+  policy. No violation reports are collected: check in the browser console.
 - Tests: `npm run test:security` (CI); with `BASE_URL=…` also HTTP checks against a running app.
 - Test data: `results`, `purchases`, `clicks`, `ai_usage` have `is_test` (set on insert by `isTestTraffic()` in `lib/mode.ts`:
   MOCK_MODE, not the production deployment, a Stripe `_test_` key, or `TEST_RUN=1`); `/admin` statistics count only real rows,

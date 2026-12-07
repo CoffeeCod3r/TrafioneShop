@@ -12,27 +12,37 @@ if (productionDeploy && mockMode) {
 }
 
 const isDev = process.env.NODE_ENV !== "production";
-const supabaseOrigin = (() => {
+function originOf(url: string | undefined): string {
   try {
-    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;
+    return new URL(url ?? "").origin;
   } catch {
     return "";
   }
-})();
+}
+const supabaseOrigin = originOf(process.env.NEXT_PUBLIC_SUPABASE_URL);
+// posthog-js sends events to NEXT_PUBLIC_POSTHOG_HOST and loads its extra scripts from the matching assets host.
+const posthogOrigins = [
+  ...new Set(
+    [originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST), "https://eu.i.posthog.com", "https://eu-assets.i.posthog.com"].filter(
+      Boolean,
+    ),
+  ),
+].join(" ");
 
 /**
- * Content Security Policy. Sent as Content-Security-Policy-Report-Only while we confirm in a deploy preview that
- * nothing legitimate is blocked; set CSP_ENFORCE=true to send the enforcing header instead.
- * Next.js App Router renders inline bootstrap scripts, so enforcing without 'unsafe-inline' in script-src needs
- * per-request nonces (see SECURITY_AUDIT.md). No 'unsafe-eval' outside `next dev` (React Refresh needs it).
+ * Content Security Policy, enforced. CSP_ENFORCE=false sends it as Content-Security-Policy-Report-Only instead
+ * (emergency switch, needs a new build).
+ * script-src needs 'unsafe-inline': Next.js App Router puts inline bootstrap scripts into every page, and per-request
+ * nonces would turn the static/PPR pages into dynamic ones (see SECURITY_AUDIT.md). No 'unsafe-eval' outside
+ * `next dev` (React Refresh needs it).
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://eu-assets.i.posthog.com${isDev ? " 'unsafe-eval' 'unsafe-inline'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://js.stripe.com ${posthogOrigins}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://eu.i.posthog.com https://eu-assets.i.posthog.com https://challenges.cloudflare.com https://api.stripe.com ${supabaseOrigin}${isDev ? " ws:" : ""}`.trim(),
+  `connect-src 'self' ${posthogOrigins} https://challenges.cloudflare.com https://api.stripe.com ${supabaseOrigin}${isDev ? " ws:" : ""}`.trim(),
   "frame-src https://challenges.cloudflare.com https://js.stripe.com https://checkout.stripe.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -42,7 +52,7 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-const enforceCsp = ["true", "1"].includes((process.env.CSP_ENFORCE ?? "").trim().toLowerCase());
+const enforceCsp = !["false", "0", "no", "off"].includes((process.env.CSP_ENFORCE ?? "").trim().toLowerCase());
 // upgrade-insecure-requests is ignored (and logged as an error) in a report-only policy.
 const cspValue = enforceCsp && !isDev ? `${csp}; upgrade-insecure-requests` : csp;
 
@@ -50,7 +60,9 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  // "allow-popups": windows we or Stripe open keep working; other sites cannot keep a handle on our window.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   {
     key: "Permissions-Policy",
     value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.stripe.com")',
