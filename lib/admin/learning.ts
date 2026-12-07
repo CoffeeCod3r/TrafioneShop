@@ -1,4 +1,4 @@
-import type { FeedbackReason } from "@/lib/db";
+import type { FeedbackReason, FeedbackRow } from "@/lib/db";
 import { ACTIVE_EXPERIMENT } from "@/lib/experiments";
 import { qualityScore } from "@/lib/recommend/score";
 import { getRepos } from "@/lib/services/db";
@@ -9,10 +9,20 @@ export type LearningStats = {
   worst: ProductLine[];
   downReasons: { reason: FeedbackReason | "none"; count: number }[];
   downInterests: { interest: string; down: number; votes: number }[];
-  feedback: { up: number; down: number };
+  /** Product votes by where the product was shown. */
+  feedback: Record<"free" | "paid", Votes>;
+  /** "Przydały się dedykacje?" */
+  dedications: Votes;
   /** null when no A/B test is running (lib/experiments.ts). */
   experiment: { key: string; variants: { variant: string; results: number; clicked: number; paid: number }[] } | null;
 };
+
+export type Votes = { up: number; down: number };
+
+const countVotes = (rows: FeedbackRow[]): Votes => ({
+  up: rows.filter((row) => row.vote === 1).length,
+  down: rows.filter((row) => row.vote === -1).length,
+});
 
 export type ProductLine = { name: string; merchant: string; impressions: number; clicks: number; up: number; down: number; quality: number };
 
@@ -41,7 +51,9 @@ export async function getLearningStats(since: string): Promise<LearningStats> {
     }))
     .sort((a, b) => b.quality - a.quality);
 
-  const real = votes.filter((vote) => !vote.is_test);
+  const rated = votes.filter((vote) => !vote.is_test);
+  // Product votes of both sources; the dedication votes have their own tile.
+  const real = rated.filter((vote) => vote.kind !== "dedication");
   const down = real.filter((vote) => vote.vote === -1);
   const reasons = new Map<FeedbackReason | "none", number>();
   for (const vote of down) reasons.set(vote.reason ?? "none", (reasons.get(vote.reason ?? "none") ?? 0) + 1);
@@ -95,7 +107,11 @@ export async function getLearningStats(since: string): Promise<LearningStats> {
       .filter((entry) => entry.down > 0)
       .sort((a, b) => b.down - a.down)
       .slice(0, 10),
-    feedback: { up: real.filter((vote) => vote.vote === 1).length, down: down.length },
+    feedback: {
+      free: countVotes(real.filter((vote) => vote.source !== "paid")),
+      paid: countVotes(real.filter((vote) => vote.source === "paid")),
+    },
+    dedications: countVotes(rated.filter((vote) => vote.kind === "dedication")),
     experiment,
   };
 }

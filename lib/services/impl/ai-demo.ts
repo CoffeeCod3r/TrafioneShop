@@ -94,12 +94,32 @@ export function createDemoAi(): AiService {
 
     async pickFree(input) {
       await demoDelay();
-      // Demo: the algorithm's order, reasons from the candidate's tags.
-      const picks = input.candidates.slice(0, PICKS_COUNT).map((candidate) => ({
+      // Demo: the algorithm's order, reasons quoting the person's first signals.
+      const picks = input.candidates.slice(0, PICKS_COUNT).map((candidate, index) => ({
         productId: candidate.id,
-        reason: `Demo AI: pasuje do zainteresowań ${candidate.tags.slice(0, 2).join(" i ") || "tej osoby"}.`,
+        reason: `Demo AI: pasuje, bo wiemy o tej osobie: ${input.signals[index % Math.max(1, input.signals.length)]?.text ?? "to i owo"}.`.slice(0, 120),
       }));
-      return { picks, photoShowsChild: false, valid: true, error: false, usage: [fakeUsage("free_pick", { costUsd: 0 })] };
+      return { picks, valid: true, withoutSignal: 0, error: false, usage: [fakeUsage("free_pick", { costUsd: 0 })] };
+    },
+
+    async styleFromPhoto() {
+      await demoDelay();
+      // Demo: the photo is not looked at; a fixed, confident style profile.
+      return {
+        style: {
+          childPhoto: false,
+          aesthetic: ["spokojna klasyka"],
+          styleTags: ["klasyczny", "minimalistyczny"],
+          interestTags: [],
+          colors: ["granat", "beż"],
+          signals: ["granatowy sweter"],
+          giftDirections: ["proste dodatki"],
+          avoidStyles: [],
+          avoidInterests: [],
+          confidence: 0.7,
+        },
+        usage: [fakeUsage("profile", { costUsd: 0 })],
+      };
     },
 
     async writeDedications(answers) {

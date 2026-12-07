@@ -232,26 +232,33 @@ check(score.applyDescription(wanted, parseDescription("brat")).gender === "f", "
 console.log("\nWalidacja id z AI (ai_pick)");
 const aiPick = await import("../lib/recommend/ai-pick.ts");
 const cands = Array.from({ length: 8 }, (_, index) => ({ id: `c${index + 1}`, name: `Kandydat ${index + 1}`, tags: ["koty"], price: 50 }));
+const signals = [{ source: "quiz" as const, text: "koty" }, { source: "opis" as const, text: "czarne ubrania" }];
 const v1 = aiPick.validateFreePicks(
   {
-    photo_shows_child: false,
     picks: [
-      { id: 3, reason: "Pasuje do kotów." },
-      { id: 99, reason: "Spoza listy." },
-      { id: 3, reason: "Powtórka." },
-      { id: "5", reason: "x".repeat(300) },
-      { id: 0, reason: "Zero." },
+      { id: 3, signal: 1, reason: "Pasuje do kotów." },
+      { id: 99, signal: 1, reason: "Koty spoza listy." },
+      { id: 3, signal: 1, reason: "Powtórka: koty." },
+      { id: "5", signal: 2, reason: `Do czarnych ubrań ${"x".repeat(300)}` },
+      { id: 0, signal: 1, reason: "Koty zero." },
+      { id: 6, signal: 1, reason: "Świetny prezent w jej stylu." },
     ],
   },
   cands,
+  signals,
 );
 check(v1.valid && v1.picks.map((pick) => pick.productId).join() === "c3,c5", "id spoza listy, 0 i powtórka odrzucone");
 check(v1.picks[1].reason.length <= 120, "uzasadnienie przycięte do 120 znaków");
-check(!aiPick.validateFreePicks({ foo: 1 }, cands).valid, "zły kształt odpowiedzi -> nieważna (jedna ponowna próba)");
-const userText = aiPick.buildUserText({ ...answers, description: "lubi <script> koty ".repeat(30) }, cands, false);
+check(v1.withoutSignal === 1 && !v1.picks.some((pick) => pick.productId === "c6"), "uzasadnienie bez sygnału o osobie -> odrzucone");
+check(aiPick.citesSignal("Spodoba się miłośniczce biżuterii.", [{ source: "quiz", text: "biżuteria" }]), "odmiana słowa nadal cytuje sygnał");
+check(!aiPick.citesSignal("Idealny w jej stylu.", [{ source: "opis", text: "styl gotycki" }]), "samo słowo „styl” to nie sygnał");
+check(!aiPick.validateFreePicks({ foo: 1 }, cands, signals).valid, "zły kształt odpowiedzi -> nieważna (jedna ponowna próba)");
+const dirty = { ...answers, description: "lubi <script> koty ".repeat(30) };
+const userText = aiPick.buildUserText({ answers: dirty, candidates: cands, signals: aiPick.buildSignals(dirty) });
+check(aiPick.buildSignals({ ...answers, description: "czarne ubrania, biżuteria" }).some((signal) => signal.source === "opis" && signal.text === "czarne ubrania"), "opis dzielony na sygnały");
 check(!userText.includes("<script>") && /<opis_od_uzytkownika>[^<]{0,200}<\/opis_od_uzytkownika>/.test(userText), "opis bez nawiasów ostrych, max 200 znaków");
-check(userText.split("\n").some((line) => line.startsWith("1|Kandydat 1|koty|50 zł")), "kandydaci jako linie nr|nazwa|tagi|cena");
-check(aiPick.FREE_PICK_MAX_TOKENS === 600 && aiPick.FREE_PICK_TIMEOUT_MS === 12_000, "max_tokens 600, timeout 12 s");
+check(userText.split("\n").some((line) => line.startsWith("1|Kandydat 1|koty|-|-|-|50 zł")), "kandydaci jako linie nr|nazwa|tagi|dla kogo|kategoria|sklep|cena");
+check(aiPick.FREE_PICK_MAX_TOKENS === 1000 && aiPick.FREE_PICK_TIMEOUT_MS === 12_000, "max_tokens 1000, timeout 12 s");
 check(!JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL).includes("web_"), "bez narzędzi web");
 const approxTokens = Math.ceil((aiPick.FREE_PICK_SYSTEM_PROMPT.length + JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL).length + userText.length) / 3.5);
 check(approxTokens < 4000, `wejście bez zdjęcia < 4000 tokenów (szac. ${approxTokens})`);
@@ -260,11 +267,19 @@ console.log("\nPipeline (demo baza, AI podstawione)");
 const { runPipeline } = await import("../lib/recommend/pipeline.ts");
 type PickFree = Parameters<typeof runPipeline>[1]["pickFree"];
 let aiCalls = 0;
-const goodAi: PickFree = async ({ candidates }) => {
+type StyleFromPhoto = Parameters<typeof runPipeline>[1]["styleFromPhoto"];
+const { parsePhotoStyle } = await import("../lib/recommend/photo-style.ts");
+const photoAnswer = (patch: Record<string, unknown>) => ({ photo_shows_child: false, aesthetic: ["gotycka elegancja"], style_tags: ["gotycki", "nieznany"], interest_tags: ["biżuteria"], colors: ["czarny"], signals: ["srebrny choker"], gift_directions: ["srebrna biżuteria"], avoid: ["kawaii", "spoza"], confidence: 0.8, ...patch });
+const styleStub = (patch: Record<string, unknown> = {}): StyleFromPhoto => async () => ({ style: parsePhotoStyle(photoAnswer(patch)), usage: [{ step: "profile", model: "test", inputTokens: 900, outputTokens: 120, costUsd: 0.00015 }] });
+const noPhoto: StyleFromPhoto = styleStub();
+let lastInput: Parameters<PickFree>[0] | null = null;
+const goodAi: PickFree = async (request) => {
   aiCalls++;
+  lastInput = request;
+  const { candidates } = request;
   return {
     picks: [{ productId: candidates[candidates.length - 1].id, reason: "Wybrane przez AI." }],
-    photoShowsChild: false,
+    withoutSignal: 0,
     valid: true,
     error: false,
     usage: [{ step: "free_pick", model: "test", inputTokens: 1000, outputTokens: 100, costUsd: 0.00015 }],
@@ -272,36 +287,86 @@ const goodAi: PickFree = async ({ candidates }) => {
 };
 const failingAi: PickFree = async () => {
   aiCalls++;
-  return { picks: [], photoShowsChild: false, valid: false, error: true, usage: [] };
+  return { picks: [], withoutSignal: 0, valid: false, error: true, usage: [] };
 };
-const childAi: PickFree = async (request) => ({ ...(await goodAi(request)), photoShowsChild: true });
 const gateOk = async () => "ok" as const;
 const demoAnswers: QuizAnswers = { ...answers, recipient: "mom", interests: ["kawa", "gotowanie", "książki"] };
 
 aiCalls = 0;
-const p1 = await runPipeline({ answers: demoAnswers, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+const p1 = await runPipeline({ answers: demoAnswers, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: noPhoto, aiGate: gateOk });
 check(p1.path === "algo" && aiCalls === 0 && p1.picks.length === 5, "sam quiz -> algo, 0 wywołań AI, 5 propozycji");
 check(p1.recommendation.ms < 300, `algorytm < 300 ms (${p1.recommendation.ms} ms, demo)`);
-const p2 = await runPipeline({ answers: { ...demoAnswers, description: "kawosz, lubi gotować" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+const p2 = await runPipeline({ answers: { ...demoAnswers, description: "kawosz, lubi gotować" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: noPhoto, aiGate: gateOk });
 check(p2.path === "algo_kw" && aiCalls === 0, "opis rozpoznany -> algo_kw, 0 wywołań AI");
-const p3 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: gateOk });
+const p3 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: noPhoto, aiGate: gateOk });
 check(p3.path === "ai_pick" && p3.freeSource === "ai_pick" && aiCalls === 1 && p3.picks.length === 5, "nierozpoznany opis -> ai_pick, 1 wywołanie, 5 propozycji");
-check(p3.aiCandidates > 5 && p3.aiCandidates <= 25, `do AI max 25 kandydatów (${p3.aiCandidates})`);
+check(p3.aiCandidates > 5 && p3.aiCandidates <= 30, `do AI max 30 kandydatów (${p3.aiCandidates})`);
 check(p3.picks[0].reason === "Wybrane przez AI." && new Set(p3.picks.map((pick) => pick.productId)).size === 5, "wybór AI pierwszy, brakujące miejsca z rankingu, bez powtórek");
 const shopCounts = new Map<string, number>();
 const pickedRows = p3.picks.map((pick) => p3.recommendation.ranked.find((item) => item.row.id === pick.productId)!.row);
 for (const picked of pickedRows) shopCounts.set(picked.merchant, (shopCounts.get(picked.merchant) ?? 0) + 1);
 check(Math.max(...shopCounts.values()) <= 2 && new Set(pickedRows.map((picked) => picked.category)).size >= 3, "ai_pick: max 2 z jednego sklepu i min. 3 kategorie");
 check(pickedRows.every((picked) => picked.price_pln <= demoAnswers.budget), "ai_pick: nic powyżej budżetu");
-const p4 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: failingAi, aiGate: gateOk });
+const p4 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: failingAi, styleFromPhoto: noPhoto, aiGate: gateOk });
 check(p4.freeSource === "ai_fallback" && p4.picks.length === 5 && p4.usage.length === 0, "błąd/timeout AI -> wynik algorytmu (5 propozycji)");
 aiCalls = 0;
-const p5 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: async () => "budget" });
+const p5 = await runPipeline({ answers: { ...demoAnswers, description: "pasjonatka paralotniarstwa" }, photo: null, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: noPhoto, aiGate: async () => "budget" });
 check(p5.path === "algo_kw" && p5.freeSource === "ai_budget" && aiCalls === 0, "dzienny budżet -> algorytm (algo_kw), bez AI");
-const p6 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, aiGate: async () => "limit" });
+const fakePhoto = { mediaType: "image/jpeg" as const, base64: "/9j/AAAA" };
+const p6 = await runPipeline({ answers: demoAnswers, photo: fakePhoto, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: noPhoto, aiGate: async () => "limit" });
 check(p6.path === "algo" && p6.freeSource === "ai_limit", "limit 5/h -> algorytm (algo), bez AI");
-const p7 = await runPipeline({ answers: demoAnswers, photo: { mediaType: "image/jpeg", base64: "/9j/AAAA" }, descriptionMode: "smart", seed: "a" }, { pickFree: childAi, aiGate: gateOk });
-check(p7.freeSource === "ai_fallback" && p7.notice?.startsWith("Nie analizujemy zdjęć dzieci") === true, "zdjęcie dziecka -> wynik z odpowiedzi + komunikat");
+aiCalls = 0;
+const p7 = await runPipeline({ answers: demoAnswers, photo: fakePhoto, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: styleStub({ photo_shows_child: true }), aiGate: gateOk });
+check(p7.freeSource === "ai_fallback" && aiCalls === 0 && p7.notice?.startsWith("Nie analizujemy zdjęć dzieci") === true, "zdjęcie dziecka -> wynik z odpowiedzi + komunikat, bez dalszych wywołań");
+
+console.log("\nProfil stylu ze zdjęcia (save_style_profile)");
+const parsedStyle = parsePhotoStyle(photoAnswer({}))!;
+check(parsedStyle.styleTags.join() === "gotycki,alternatywny" && parsedStyle.avoidStyles.join() === "kawaii", "tylko tagi z taksonomii; gotycki liczy się też jako alternatywny");
+check(parsePhotoStyle({ nic: 1 }) === null, "zły kształt -> brak profilu");
+const p8 = await runPipeline({ answers: demoAnswers, photo: fakePhoto, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: styleStub(), aiGate: gateOk });
+const seen = lastInput as unknown as Parameters<PickFree>[0];
+check(p8.wanted.styles.includes("gotycki") && p8.wanted.interests.includes("biżuteria") && p8.usage.length === 2, "pewne zdjęcie: tagi wchodzą do punktacji, 2 wywołania w ai_usage");
+check(!("photo" in seen) && seen.signals.some((signal) => signal.source === "zdjęcie" && signal.text === "srebrny choker"), "wybór dostaje sygnały tekstem, nigdy zdjęcie");
+check(p8.styleProfile.includes("Styl ze zdjęcia: gotycki"), "profil wyniku nazywa styl ze zdjęcia");
+const p9 = await runPipeline({ answers: demoAnswers, photo: fakePhoto, descriptionMode: "smart", seed: "a" }, { pickFree: goodAi, styleFromPhoto: styleStub({ confidence: 0.3 }), aiGate: gateOk });
+const unsure = lastInput as unknown as Parameters<PickFree>[0];
+check(!p9.wanted.styles.includes("gotycki") && !p9.wanted.interests.includes("biżuteria") && !unsure.photoStyle && !unsure.signals.some((signal) => signal.source === "zdjęcie"), "confidence < 0.4: zdjęcie pominięte w punktacji i wyborze");
+
+console.log("\nTagi stylu produktów (catalog:tag:style)");
+{
+  const tagStyle = await import("../lib/recommend/tag-style.ts");
+  const product = { id: "s1", name: "Naszyjnik z czaszką", category: "moda", description: null, tags: ["biżuteria"], recipients: [], gift_types: [], lifestyles: [], rec_tags: { styles: ["elegancki"], interests: ["biżuteria"], recipients: ["girlfriend"], occasions: [] }, tagged_at: "2026-12-01T00:00:00Z", gender: "f", age_min: null, age_max: null };
+  check(tagStyle.needsStyleTags(product as never), "biżuteria bez gift_for wymaga tagów stylu");
+  const [added] = tagStyle.parseStyleOutput({ products: [{ n: 1, style_tags: ["gotycki", "wymyslony"], gift_for: ["dla fanów gotyku", "dla kosmitów"], interest_tags: ["kawa"] }, { n: 9, style_tags: ["boho"], gift_for: [] }] }, [product as never]);
+  check(added.styles.join() === "gotycki" && added.giftFor.join() === "dla fanów gotyku" && added.interests.length === 0, "tylko wartości z taksonomii (Zod), numer spoza listy pominięty");
+  const patched = tagStyle.styleTagPatch(product as never, added, "2026-12-07T00:00:00Z").rec_tags as { styles: string[]; recipients: string[]; gift_for: string[] };
+  check(patched.styles.join() === "gotycki,elegancki" && patched.recipients.join() === "girlfriend" && patched.gift_for.length === 1, "tagi dopisane, stare zostają");
+  check(!tagStyle.needsStyleTags({ ...product, rec_tags: patched } as never), "otagowany produkt nie idzie drugi raz");
+}
+
+console.log("\nKandydaci dla AI (20 najlepszych + 10 z innych kategorii)");
+{
+  const item = (id: number, over: Partial<{ category: string; merchant: string; styles: string[]; interests: string[]; name: string; score: number }>) =>
+    ({
+      row: { id: `k${String(id).padStart(3, "0")}`, name: over.name ?? `Produkt ${id}`, category: over.category ?? "moda", merchant: over.merchant ?? `sklep ${id % 8}`, network: "webepartners" },
+      tags: { styles: over.styles ?? [], interests: over.interests ?? ["moda"], recipients: [], occasions: [] },
+      matched: { styles: (over.styles ?? []).filter((style) => style === "gotycki"), interests: ["moda"], related: [], occasions: [], recipient: false },
+      score: over.score ?? 10,
+      level: 1,
+    }) as never;
+  const goth = score.applyDescription(score.wantedFromQuiz({ ...answers, ownedItems: "ma już zegarek" }), parseDescription("gotycki styl, nie lubi rzeczy pastelowych"));
+  const ranked = [
+    ...Array.from({ length: 40 }, (_, index) => item(index, { score: 10 })),
+    item(100, { styles: ["gotycki"], score: 9.5 }),
+    ...["dom", "uroda", "hobby", "gry"].map((category, index) => item(200 + index, { category, score: 5 })),
+    item(300, { styles: ["kawaii"], score: 30 }),
+    item(301, { name: "Zegarek damski", score: 30 }),
+  ];
+  const list = score.aiCandidates(ranked, goth).map((entry) => (entry as { row: { id: string; category: string } }).row);
+  check(list.length === 30 && list[0].id === "k100", "30 kandydatów, dopasowanie stylu (×3) na początku");
+  check(!list.some((row) => row.id === "k300" || row.id === "k301"), "odrzucony styl i to, co osoba ma, nie trafiają do AI");
+  check(["dom", "uroda", "hobby", "gry"].every((category) => list.slice(20).some((row) => row.category === category)), "ostatnie 10 miejsc daje inne kategorie");
+}
 
 console.log("\nLimit ścieżki AI (5 na IP na godzinę)");
 const { RATE_LIMITS, consumeRateLimit } = await import("../lib/rate-limit.ts");

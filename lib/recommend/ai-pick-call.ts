@@ -1,14 +1,13 @@
 /**
  * The "ai_pick" API call: ONE Haiku request (no web tools) choosing 5 of the algorithm's candidates.
  * The whole step, including one retry on an unusable answer, stays within 12 s; an API error or timeout returns
- * { error: true } and the caller shows the algorithm's own result. The photo is only passed through to the API:
- * never stored, logged or cached here.
+ * { error: true } and the caller shows the algorithm's own result. Text only: the photo is read earlier by
+ * lib/recommend/photo-style.ts and never reaches this call.
  * Shared with Node scripts (eval:free): relative imports with `.ts` extensions only; the client is passed in.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { messageCostUsd, promptTokens } from "../ai/cost.ts";
-import type { QuizAnswers } from "../quiz/schema.ts";
 import type { UsageEntry } from "../search/core.ts";
 import {
   buildUserText,
@@ -17,25 +16,19 @@ import {
   FREE_PICK_TIMEOUT_MS,
   SAVE_FREE_PICKS_TOOL,
   validateFreePicks,
-  type FreePickCandidate,
+  type FreePickInput,
   type FreePickResult,
 } from "./ai-pick.ts";
-
-export type FreePickPhoto = { mediaType: "image/jpeg"; base64: string };
 
 export async function callFreePick(
   client: Anthropic,
   model: string,
-  input: { answers: QuizAnswers; photo: FreePickPhoto | null; candidates: FreePickCandidate[] },
+  input: FreePickInput,
   log: (event: string, data: Record<string, string | number | boolean | null | undefined>) => void = () => undefined,
 ): Promise<FreePickResult> {
   const usage: UsageEntry[] = [];
   const deadline = Date.now() + FREE_PICK_TIMEOUT_MS;
-  const content: Anthropic.ContentBlockParam[] = [];
-  if (input.photo) {
-    content.push({ type: "image", source: { type: "base64", media_type: input.photo.mediaType, data: input.photo.base64 } });
-  }
-  content.push({ type: "text", text: buildUserText(input.answers, input.candidates, input.photo !== null) });
+  const content = buildUserText(input);
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const timeout = deadline - Date.now();
@@ -67,13 +60,14 @@ export async function callFreePick(
       const toolUse = message.content.find(
         (block): block is Anthropic.ToolUseBlock => block.type === "tool_use" && block.name === SAVE_FREE_PICKS_TOOL.name,
       );
-      const validated = validateFreePicks(toolUse?.input, input.candidates);
+      const validated = validateFreePicks(toolUse?.input, input.candidates, input.signals);
+      if (validated.withoutSignal > 0) log("free_pick.reason_without_signal", { count: validated.withoutSignal });
       if (validated.valid) return { ...validated, usage, error: false };
       log("free_pick.invalid_tool_output", { attempt, stopReason: message.stop_reason ?? undefined });
     } catch (error) {
       log("free_pick.model_error", { attempt, name: error instanceof Error ? error.name : "unknown", status: (error as { status?: number }).status });
-      return { picks: [], photoShowsChild: false, valid: false, usage, error: true };
+      return { picks: [], valid: false, withoutSignal: 0, usage, error: true };
     }
   }
-  return { picks: [], photoShowsChild: false, valid: false, usage, error: true };
+  return { picks: [], valid: false, withoutSignal: 0, usage, error: true };
 }

@@ -5,9 +5,9 @@
 import type { ProfileResult, StyleProfile } from "@/lib/analyze/schema";
 import { isMockMode } from "@/lib/mode";
 import type { Dedications } from "@/lib/paid/schema";
-import type { FreePickResult } from "@/lib/recommend/ai-pick";
 import type { Candidate } from "@/lib/picks/candidates";
-import type { FreePickCandidate } from "@/lib/recommend/ai-pick";
+import type { FreePickInput, FreePickResult } from "@/lib/recommend/ai-pick";
+import type { PhotoStyleResult } from "@/lib/recommend/photo-style";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import { createDemoAi } from "@/lib/services/impl/ai-demo";
 import { createRealAi } from "@/lib/services/impl/ai-real";
@@ -37,7 +37,9 @@ export type AiService = {
   /** Web search in trusted shops (free result or paid search): price and availability checked on the page. */
   webSearch(input: WebSearchInput): Promise<WebSearchOutput>;
   /** Free "ai_pick": one call choosing 5 of the algorithm's candidates (no web tools). Errors come back as { error: true }. */
-  pickFree(input: { answers: QuizAnswers; photo: Photo | null; candidates: FreePickCandidate[] }): Promise<FreePickResult>;
+  pickFree(input: FreePickInput): Promise<FreePickResult>;
+  /** Style profile from the photo (the only call of the free path that gets it). */
+  styleFromPhoto(photo: Photo): Promise<PhotoStyleResult>;
   /** Paid: 3 short gift-card dedications. */
   writeDedications(answers: QuizAnswers, profile: StyleProfile): Promise<{ dedications: Dedications; usage: UsageEntry[] }>;
 };

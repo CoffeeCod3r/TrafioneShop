@@ -32,7 +32,7 @@ export function fromResultProduct(product: ResultProduct, position: number, resu
   };
 }
 
-/** Paid result: products of the open-web search (always "direct": no shop photo, the illustration is used). */
+/** Paid result: "Więcej propozycji", from the web search or our database (no shop photo, the illustration is used). */
 export function fromWebPick(pick: WebPick, index: number, resultId: string): ProductCardData {
   return {
     name: pick.title,
@@ -44,6 +44,7 @@ export function fromWebPick(pick: WebPick, index: number, resultId: string): Pro
     photoUrl: null,
     href: `/go/w/${resultId}/${index}`,
     track: { source: "web", position: index + 1 },
+    feedback: pick.productId ? { resultId, productId: pick.productId } : undefined,
   };
 }
 

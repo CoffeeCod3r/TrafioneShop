@@ -48,6 +48,7 @@ export function toWebPick(product: ProductRow, reason: string): WebPick | null {
     checkedAt: new Date(checked).toISOString(),
     category: product.category,
     source: "pool",
+    productId: product.id,
   });
   return parsed.success ? parsed.data : null;
 }

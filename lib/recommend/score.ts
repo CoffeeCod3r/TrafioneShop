@@ -9,6 +9,8 @@
  * (a new search shows other picks; the same result link always shows the same ones, since it is stored).
  * A product of a niche shop (allowed_shops.tier = niche) that matches an interest gets a bonus (WEIGHTS.niche).
  * Diversity: at most 1 product per category and 2 per shop in the top 5.
+ * AI path (aiCandidates): 30 candidates = the 20 best with the style weight raised to 3, plus 10 from other
+ * categories; avoided tags and owned things are excluded outright there.
  * The budget range is 40-100 % of the chosen budget. Widening goes DOWN only (all quiz budgets have an upper
  * limit): -15 %, then -30 % of the range's lower end. The result page says so when it shows cheaper products.
  * Never fewer than 5 while the pool has products within the budget, widening step by step:
@@ -34,8 +36,10 @@ import {
   interestPhrase,
   isGender,
   parseRecTags,
+  productStyles,
   relatedOf,
   STYLE_PHRASES,
+  withStyleParents,
   type Gender,
   type Interest,
   type Occasion,
@@ -45,7 +49,12 @@ import {
 } from "./taxonomy.ts";
 
 export const TOP_N = 5;
-export const AI_CANDIDATES = 25;
+export const AI_CANDIDATES = 30;
+/** How many of them are the best by score; the rest explores other categories. */
+export const AI_BEST = 20;
+/** Style weight when choosing the AI's candidates (WEIGHTS.style elsewhere). */
+export const AI_STYLE_WEIGHT = 3;
+const AI_BEST_PER_SHOP = 5;
 /** Lower end of the budget range as a share of the chosen budget ("do 100 zł" = 40-100 zł). */
 export const BUDGET_FLOOR_SHARE = 0.4;
 export const BAND_STRICT = 0.15;
@@ -106,6 +115,8 @@ export type Wanted = {
   styles: Style[];
   occasions: Occasion[];
   avoid: Interest[];
+  /** Styles the person rejects (description, photo): excluded from the AI's candidates. */
+  avoidStyles?: Style[];
   gender: Gender;
   /** Age from the description, when it names one. */
   age: number | null;
@@ -172,12 +183,33 @@ export function applyDescription(wanted: Wanted, parsed: ParsedDescription): Wan
     lifestyleInterests: wanted.lifestyleInterests.filter((tag) => !interests.includes(tag) && !avoid.includes(tag)),
     related: relatedOf(interests, wanted.lifestyleInterests).filter((tag) => !avoid.includes(tag)),
     recipients: [...new Set([...wanted.recipients, ...parsed.recipients])],
-    styles: [...new Set([...wanted.styles, ...parsed.styles])],
+    styles: withStyleParents([...wanted.styles, ...parsed.styles]),
     occasions: [...new Set([...wanted.occasions, ...parsed.occasions])],
     avoid,
+    avoidStyles: [...new Set([...(wanted.avoidStyles ?? []), ...parsed.avoidStyles])],
     // The quiz's recipient decides the gender when it implies one; the description only fills it in.
     gender: wanted.gender !== "any" ? wanted.gender : parsed.gender,
     age: parsed.age ?? wanted.age,
+  };
+}
+
+/** Adds the style profile read from the photo (only called when it was confident enough). */
+export function applyPhotoStyle(
+  wanted: Wanted,
+  photo: { styleTags: Style[]; interestTags: Interest[]; avoidStyles: Style[]; avoidInterests: Interest[] },
+): Wanted {
+  // What the quiz asked for wins over what the photo would avoid.
+  const avoid = [...new Set([...wanted.avoid, ...photo.avoidInterests.filter((tag) => !wanted.interests.includes(tag))])];
+  const interests = [...new Set([...wanted.interests, ...photo.interestTags])].filter((tag) => !avoid.includes(tag));
+  const styles = withStyleParents([...wanted.styles, ...photo.styleTags]);
+  return {
+    ...wanted,
+    interests,
+    avoid,
+    styles,
+    avoidStyles: [...new Set([...(wanted.avoidStyles ?? []), ...photo.avoidStyles.filter((style) => !styles.includes(style))])],
+    lifestyleInterests: wanted.lifestyleInterests.filter((tag) => !interests.includes(tag) && !avoid.includes(tag)),
+    related: relatedOf(interests, wanted.lifestyleInterests).filter((tag) => !avoid.includes(tag)),
   };
 }
 
@@ -253,7 +285,7 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
   const interests = tags.interests.filter((tag) => wanted.interests.includes(tag));
   const lifestyle = tags.interests.filter((tag) => wanted.lifestyleInterests.includes(tag));
   const related = tags.interests.filter((tag) => (wanted.related ?? []).includes(tag));
-  const styles = tags.styles.filter((tag) => wanted.styles.includes(tag));
+  const styles = productStyles(tags).filter((tag) => wanted.styles.includes(tag));
   const occasions = tags.occasions.filter((tag) => wanted.occasions.includes(tag));
   const recipient = tags.recipients.some((tag) => wanted.recipients.includes(tag));
 
@@ -487,20 +519,60 @@ export function preferCatalog(ranked: Scored[]): Scored[] {
     .map(({ item }) => item);
 }
 
-/** Top candidates for the AI path: the ranked list with at most 4 per category, so the AI has real choice. */
-export function aiCandidates(ranked: Scored[], count = AI_CANDIDATES): Scored[] {
-  const perCategory = new Map<string, number>();
+/** A product the person rejects: an avoided interest or style, or something they already have. */
+export function isExcluded(item: Scored, wanted: Wanted): boolean {
+  if (item.tags.interests.some((tag) => wanted.avoid.includes(tag))) return true;
+  if (productStyles(item.tags).some((style) => (wanted.avoidStyles ?? []).includes(style))) return true;
+  const name = normalizeForMatching(item.row.name);
+  return wanted.owned.some((stem) => name.includes(stem));
+}
+
+const styledScore = (item: Scored) => item.score + item.matched.styles.length * (AI_STYLE_WEIGHT - WEIGHTS.style);
+
+/** Best fit first: a style match, then a matched interest, then the score with the style weight. */
+export function byFit(items: Scored[]): Scored[] {
+  const hit = (item: Scored) => (item.matched.styles.length > 0 ? 2 : 0) + (item.matched.interests.length > 0 ? 1 : 0);
+  return [...items].sort((a, b) => hit(b) - hit(a) || styledScore(b) - styledScore(a) || a.row.id.localeCompare(b.row.id));
+}
+
+/**
+ * The AI's candidates: the AI_BEST products with the best score when a style match counts AI_STYLE_WEIGHT (at most 5
+ * per shop), then products of the categories that are least represented so far, one per category per round, so the AI
+ * can also choose something the score would not have put first. Excluded products never get in. The catalog still
+ * goes before products found on the internet, matches before the rest (preferCatalog).
+ */
+export function aiCandidates(ranked: Scored[], wanted: Wanted, count = AI_CANDIDATES): Scored[] {
+  const matches = (item: Scored) => item.level <= MATCH_MAX_LEVEL || (item.level === 5 && item.matched.styles.length > 0);
+  const group = (item: Scored) => (matches(item) ? 0 : 2) + (item.row.network === "direct" ? 1 : 0);
+  const ordered = ranked
+    .filter((item) => !isExcluded(item, wanted))
+    .sort((a, b) => group(a) - group(b) || styledScore(b) - styledScore(a) || a.row.id.localeCompare(b.row.id));
+
   const result: Scored[] = [];
-  for (const item of ranked) {
-    const key = categoryOf(item.row);
-    if ((perCategory.get(key) ?? 0) >= 4) continue;
-    perCategory.set(key, (perCategory.get(key) ?? 0) + 1);
+  const perShop = new Map<string, number>();
+  for (const item of ordered) {
+    if (result.length >= Math.min(AI_BEST, count)) break;
+    const shop = shopOf(item.row);
+    if ((perShop.get(shop) ?? 0) >= AI_BEST_PER_SHOP) continue;
+    perShop.set(shop, (perShop.get(shop) ?? 0) + 1);
     result.push(item);
-    if (result.length >= count) return result;
   }
-  for (const item of ranked) {
-    if (result.length >= count) break;
-    if (!result.includes(item)) result.push(item);
+
+  // Exploration: round by round, the best remaining product of each category, thinnest categories first.
+  const taken = new Set(result);
+  const byCategory = new Map<string, Scored[]>();
+  for (const item of ordered) {
+    if (!taken.has(item)) byCategory.set(categoryOf(item.row), [...(byCategory.get(categoryOf(item.row)) ?? []), item]);
+  }
+  const used = (category: string) => result.filter((item) => categoryOf(item.row) === category).length;
+  while (result.length < count && byCategory.size > 0) {
+    const categories = [...byCategory.keys()].sort((a, b) => used(a) - used(b) || group(byCategory.get(a)![0]) - group(byCategory.get(b)![0]));
+    for (const category of categories) {
+      if (result.length >= count) break;
+      const queue = byCategory.get(category)!;
+      result.push(queue.shift()!);
+      if (queue.length === 0) byCategory.delete(category);
+    }
   }
   return result;
 }

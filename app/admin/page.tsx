@@ -420,8 +420,15 @@ function LearningSection({ learning }: { learning: LearningStats }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tile label="Oceny „Trafione”" value={num.format(learning.feedback.up)} />
-        <Tile label="Oceny „Nie to”" value={num.format(learning.feedback.down)} />
+        <Tile label="Darmowe: „Trafione”" value={num.format(learning.feedback.free.up)} />
+        <Tile label="Darmowe: „Nie to”" value={num.format(learning.feedback.free.down)} />
+        <Tile label="Płatne: „Trafione”" value={num.format(learning.feedback.paid.up)} />
+        <Tile label="Płatne: „Nie to”" value={num.format(learning.feedback.paid.down)} />
+        <Tile
+          label="Ocena dedykacji (👍 / 👎)"
+          value={`${num.format(learning.dedications.up)} / ${num.format(learning.dedications.down)}`}
+          hint={`${percent(learning.dedications.up, learning.dedications.up + learning.dedications.down)} przydatnych`}
+        />
       </div>
       <Section title="Najlepsze produkty (min. 10 wyświetleń)">
         <Table head={head} rows={productRows(learning.best)} empty="Za mało danych: statystyki liczą się co noc." />

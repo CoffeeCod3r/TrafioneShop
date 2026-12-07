@@ -943,7 +943,8 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
           log("search.dedications_failed", {});
         }
       }
-      await store.updateResult(job.resultId, { paid_status: "ready", web_picks: picks as unknown as Json, dedications: finalDedications });
+      const rated = picks.map((pick, index) => ({ ...pick, productId: productIds[index] || null }));
+      await store.updateResult(job.resultId, { paid_status: "ready", web_picks: rated as unknown as Json, dedications: finalDedications });
     } else {
       await store.updateResult(job.resultId, {
         product_ids: ids,

@@ -36,6 +36,8 @@ export const webPickSchema = z.object({
    * product pool. Absent on picks saved before this field existed. For data and logs only, never shown to users.
    */
   source: z.enum(["web", "pool"]).optional(),
+  /** The product in our database (used to rate it). Absent on older results: lib/paid/product-ids.ts finds it. */
+  productId: z.string().max(60).nullish(),
 });
 export type WebPick = z.infer<typeof webPickSchema>;
 

@@ -107,6 +107,7 @@ export async function runFreeAlgo(input: {
     { answers, photo, descriptionMode, seed: id },
     {
       pickFree: (request) => getAi().pickFree(request),
+      styleFromPhoto: (image) => getAi().styleFromPhoto(image),
       aiGate: aiGateFor(input.ipHash),
       log: (event, data) => logEvent(event, data),
     },

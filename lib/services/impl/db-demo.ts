@@ -370,6 +370,7 @@ export function createDemoRepos(): Repos {
           const product = data.products.find((item) => item.id === productId);
           if (product) Object.assign(product, patch, { updated_at: now() });
         }),
+      listForStyleTagging: () => read((data) => data.products.filter((p) => p.in_stock)),
       saveWarmResults: (rows) =>
         write((data) => {
           data.warm_results ??= [];
@@ -568,6 +569,15 @@ export function createDemoRepos(): Repos {
             }));
         }),
       getByIds: (ids) => read((data) => data.products.filter((p) => ids.includes(p.id))),
+      findIdsByUrls: (urls) =>
+        read((data) => {
+          const wanted = new Set(urls);
+          const found = new Map<string, string>();
+          for (const product of data.products) {
+            for (const url of [product.affiliate_url, product.url]) if (url && wanted.has(url)) found.set(url, product.id);
+          }
+          return found;
+        }),
       getById: (id) => read((data) => data.products.find((p) => p.id === id) ?? null),
     },
 
@@ -756,7 +766,14 @@ export function createDemoRepos(): Repos {
           data.feedback ??= [];
           const existing = data.feedback.find((item) => item.result_id === row.result_id && item.product_id === row.product_id);
           if (existing) Object.assign(existing, { vote: row.vote, reason: row.reason });
-          else data.feedback.push({ id: randomUUID(), created_at: now(), is_test: true, ...row });
+          else data.feedback.push({ id: randomUUID(), created_at: now(), is_test: true, kind: "product", ...row });
+        }),
+      upsertDedication: (row) =>
+        write((data) => {
+          data.feedback ??= [];
+          const existing = data.feedback.find((item) => item.result_id === row.result_id && item.kind === "dedication");
+          if (existing) existing.vote = row.vote;
+          else data.feedback.push({ id: randomUUID(), created_at: now(), is_test: true, product_id: null, reason: null, source: "paid", kind: "dedication", ...row });
         }),
       listSince: (since) => read((data) => (data.feedback ?? []).filter((item) => item.created_at >= since)),
     },

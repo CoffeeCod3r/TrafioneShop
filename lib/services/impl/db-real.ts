@@ -1,7 +1,7 @@
 import type { CatalogCheckRunRow, ProductRow, ProductStatsRow, WarmResultRow } from "../../db.ts";
 import { FRESH_DAYS_BY_NETWORK } from "../../catalog-build/coverage.ts";
 import { isTestTraffic } from "../../mode.ts";
-import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos } from "../db.ts";
+import type { CheckableProduct, PoolCoverageRow, RecTagSource, Repos, StyleTagSource } from "../db.ts";
 import { getSupabase } from "./supabase.ts";
 
 const UPSERT_CHUNK = 500;
@@ -295,6 +295,20 @@ export function createRealRepos(): Repos {
         const { error } = await db().from("products").update(patch).eq("id", productId);
         if (error) fail("Saving recommendation tags", error);
       },
+      async listForStyleTagging() {
+        const rows = await fetchAll(
+          (from, to) =>
+            db()
+              .from("products")
+              .select("id, name, category, description, tags, recipients, gift_types, lifestyles, rec_tags, tagged_at, gender, age_min, age_max")
+              .or("status.eq.active,and(status.eq.pending,network.in.(webepartners,awin))")
+              .neq("network", "demo")
+              .order("id")
+              .range(from, to),
+          "Loading products for style tagging",
+        );
+        return rows as StyleTagSource[];
+      },
       async saveWarmResults(rows) {
         if (rows.length === 0) return;
         const { error } = await db().from("warm_results").upsert(rows, { onConflict: "combo_key" });
@@ -475,6 +489,20 @@ export function createRealRepos(): Repos {
         const { data, error } = await db().from("products").select("*").in("id", [...ids]);
         if (error) fail("Loading products", error);
         return data;
+      },
+      async findIdsByUrls(urls) {
+        const found = new Map<string, string>();
+        const wanted = [...new Set(urls)];
+        if (wanted.length === 0) return found;
+        for (const column of ["affiliate_url", "url"] as const) {
+          const { data, error } = await db().from("products").select("id, url, affiliate_url").in(column, wanted);
+          if (error) fail("Finding products by address", error);
+          for (const product of data) {
+            const url = product[column];
+            if (url) found.set(url, product.id);
+          }
+        }
+        return found;
       },
       async getById(id) {
         const { data, error } = await db().from("products").select("*").eq("id", id).maybeSingle();
@@ -682,8 +710,22 @@ export function createRealRepos(): Repos {
       async upsert(row) {
         const { error } = await db()
           .from("feedback")
-          .upsert({ ...row, is_test: isTestTraffic() }, { onConflict: "result_id,product_id" });
+          .upsert({ ...row, kind: "product", is_test: isTestTraffic() }, { onConflict: "result_id,product_id" });
         if (error) fail("Saving feedback", error);
+      },
+      async upsertDedication(row) {
+        // PostgREST cannot upsert on a partial index: update the result's vote, insert when there is none.
+        const update = () =>
+          db().from("feedback").update({ vote: row.vote }).eq("result_id", row.result_id).eq("kind", "dedication").select("id");
+        const existing = await update();
+        if (existing.error) fail("Saving feedback", existing.error);
+        if (existing.data.length > 0) return;
+        const { error } = await db()
+          .from("feedback")
+          .insert({ ...row, product_id: null, reason: null, source: "paid", kind: "dedication", is_test: isTestTraffic() });
+        // Two votes at once: the other insert won, take over its row.
+        const retry = error?.code === "23505" ? (await update()).error : error;
+        if (retry) fail("Saving feedback", retry);
       },
       listSince(since) {
         return fetchAll(

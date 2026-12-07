@@ -37,7 +37,7 @@ export type ProductCardData = {
   id?: string;
   /** Delay of the reveal animation in ms (result page only). */
   revealDelayMs?: number;
-  /** Free result: shows "Trafione" / "Nie to" under the button (components/results/product-feedback.tsx). */
+  /** Results (free and paid): "Trafione" / "Nie to" under the button (components/results/product-feedback.tsx). */
   feedback?: { resultId: string; productId: string };
 };
 

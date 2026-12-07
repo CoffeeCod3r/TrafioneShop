@@ -14,7 +14,14 @@ about the recipient and can optionally add a photo of them.
   The quiz budget is a HARD upper limit everywhere ("do 50 zł" = at most 50.00 zł). The range is 40–100% of it and
   widens downwards only (-15%, -30%, then any cheaper); the result page then shows a notice (`budgetNotice`).
   On the `ai_pick` path the AI choice is then made diverse (`enforceDiversity`): max 2 products per shop and min 3
-  categories in the top 5, free places filled from the algorithm ranking.
+  categories in the top 5, free places filled from the AI's 3 reserve picks, then from the best fitting candidates.
+  `ai_pick` (`lib/recommend/pipeline.ts`): a photo is first read by its own Haiku call that sees ONLY the style
+  (`photo-style.ts`, tool `save_style_profile`; confidence < 0.4 = ignored; a child's photo is not analyzed); the pick
+  call is text only. It gets 30 candidates (20 best with style weighted ×3 + 10 from other categories; avoided styles,
+  interests and owned things never get in) and every reason must quote a signal from the quiz, description or photo,
+  else the pick is dropped. Styles and the closed `gift_for` phrases are in `lib/recommend/taxonomy.ts`; products get
+  them from `npm run catalog:tag:style` (Batch API, `--dry-run`, `TAG_STYLE_BUDGET_USD` 1.50).
+  `npm run eval:match` (10 personas, Haiku judge 0-2, target mean 1.6; last measured 1.16, NOT met).
   Older modes, `SOURCE_MODE` (env):
   - `web` (until 2026-12-04): the AI searches trusted Polish shops with the same
     web search as the paid one (`lib/search/core.ts`, prompt C with a product count): exactly 5 verified products,
@@ -64,6 +71,12 @@ about the recipient and can optionally add a photo of them.
   `npm run eval:paid` (8 personas on the real database, run it after the first crawl).
 
 - `PAYMENTS_ENABLED` (default false): when false, paid offers are replaced by "Więcej propozycji – już wkrótce" and `/api/checkout` returns 403. An admin logged in at /admin can still pay (for tests).
+
+## Ratings
+- "Trafione" / "Nie to" under every product, free and paid (`/api/feedback`; the product must belong to the result;
+  `feedback.source` free | paid). Paid results also ask once whether the dedications were useful
+  (`kind='dedication'`, `product_id` null). `product_stats` counts both sources; /admin splits free and paid.
+  Tests: `npm run test:feedback` (CI).
 
 ## Product cards and catalog check
 - ONE product card (`components/products/product-card.tsx`) for free results, paid results and guides; data comes

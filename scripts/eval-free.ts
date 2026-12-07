@@ -18,6 +18,7 @@ process.env.REAL_DB ??= "true";
 
 const { runPipeline } = await import("../lib/recommend/pipeline.ts");
 const { callFreePick } = await import("../lib/recommend/ai-pick-call.ts");
+const { callPhotoStyle } = await import("../lib/recommend/photo-style.ts");
 const aiPick = await import("../lib/recommend/ai-pick.ts");
 const { aiCandidates } = await import("../lib/recommend/score.ts");
 const { messageCostUsd } = await import("../lib/ai/cost.ts");
@@ -117,7 +118,8 @@ for (const persona of PERSONAS) {
         pickFree: (request) =>
           client
             ? callFreePick(client, model, request)
-            : Promise.resolve({ picks: [], photoShowsChild: false, valid: false, error: true, usage: [] }),
+            : Promise.resolve({ picks: [], valid: false, withoutSignal: 0, error: true, usage: [] }),
+        styleFromPhoto: (image) => (client ? callPhotoStyle(client, model, image) : Promise.resolve({ style: null, usage: [] })),
         // The eval never consumes the real rate limit and ignores the daily budget.
         aiGate: async () => "ok",
       },
@@ -151,8 +153,8 @@ for (const persona of PERSONAS) {
   };
   if (row.aiError) {
     // The API gave no usage (error): estimate what this one call costs.
-    const candidates = aiCandidates(result.recommendation.ranked).map((item) => ({ id: item.row.id, name: item.row.name, tags: [...item.tags.interests.slice(0, 3), ...item.tags.styles.slice(0, 2)], price: item.row.price_pln }));
-    const text = aiPick.FREE_PICK_SYSTEM_PROMPT + JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL) + aiPick.buildUserText(persona.answers, candidates, Boolean(persona.photo));
+    const candidates = aiCandidates(result.recommendation.ranked, result.wanted).map((item) => ({ id: item.row.id, name: item.row.name, tags: [...item.tags.styles.slice(0, 3), ...item.tags.interests.slice(0, 3)], giftFor: item.tags.gift_for, price: item.row.price_pln }));
+    const text = aiPick.FREE_PICK_SYSTEM_PROMPT + JSON.stringify(aiPick.SAVE_FREE_PICKS_TOOL) + aiPick.buildUserText({ answers: persona.answers, candidates, signals: aiPick.buildSignals(persona.answers) });
     const imageTokens = persona.photo ? Math.ceil((512 * 384) / 750) : 0;
     row.inputTokens = Math.ceil(text.length / 3.5) + imageTokens;
     row.outputTokens = 220;

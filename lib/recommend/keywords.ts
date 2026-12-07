@@ -75,7 +75,10 @@ const DICTIONARY: [string, Meaning][] = [
   ["rosli* kwiat* kwiatk* storczyk* sukulent* kaktus* doniczk* zielon*", { interests: ["rośliny"] }],
   ["majsterk* zrob diy narzedzi* warsztat* stolar*", { interests: ["majsterkowanie", "narzędzia"], styles: ["praktyczny"] }],
   // Beauty & fashion
-  ["kosmety* makijaz* uroda urode urody beauty pazn* manicure", { interests: ["uroda"] }],
+  ["kosmety* uroda urode urody beauty", { interests: ["uroda"] }],
+  ["makijaz* szmink* pomadk* eyeliner* makeup", { interests: ["makijaż", "uroda"] }],
+  ["pazn* manicure hybryd*", { interests: ["paznokcie", "uroda"] }],
+  ["dyfuzor* kadzidl* aromaterap* olejk*", { interests: ["zapachy"] }],
   ["pielegnac* kremy kremow* skincare", { interests: ["pielęgnacja", "uroda"] }],
   ["perfum* zapach* pachn*", { interests: ["perfumy"] }],
   ["moda mody mode modn* fashion* ubran* ciuch* styliz* stylow* modnis*", { interests: ["moda"] }],
@@ -95,7 +98,11 @@ const DICTIONARY: [string, Meaning][] = [
   ["praca pracy pracuje pracus* pracoholi* biur* biuro korpo* korporac* menedzer* manager* prawnik* ksiegow* dyrektor*", { interests: ["biuro"] }],
   ["planuje planer* planowa* organizac* zorganizowan* kalendarz* notes* notatk* bullet", { interests: ["planowanie"] }],
   // Character & style
-  ["alternatywk* alternatywn* alt emo goth gotk* gotyck* mrocz* dark czarny czarne", { styles: ["alternatywny"] }],
+  ["alternatywk* alternatywn* alt emo dark czarny czarne", { styles: ["alternatywny"] }],
+  ["goth goth* gotk* gotyk* gotyck* mrocz* czaszk* pentagram* choker*", { styles: ["gotycki", "alternatywny"] }],
+  ["streetwear* sneaker* oversize* hoodie snapback* skate* deskorolk*", { styles: ["streetwear"], interests: ["moda"] }],
+  ["boho makram* rattan* ratan*", { styles: ["boho"] }],
+  ["kawaii pastel* uroczy urocza urocze slodziak*", { styles: ["kawaii"] }],
   ["elegan* klasa klasy szyk* stylowa stylowy", { styles: ["elegancki"] }],
   ["luksus* wymagaj* premium markow* ekskluzyw* wszystko", { styles: ["luksusowy"], interests: ["premium"] }],
   ["smieszn* zabawn* humor* zartowni* zarty dowcip* wesol* jajcar* memy mem", { styles: ["zabawny"], interests: ["humor"] }],
@@ -188,6 +195,8 @@ export type ParsedDescription = {
   recipients: Recipient[];
   occasions: Occasion[];
   avoid: Interest[];
+  /** Styles the description rejects ("nie lubi nowoczesnych rzeczy"). */
+  avoidStyles: Style[];
   gender: Gender;
   age: number | null;
   /** Meaningful words the dictionary did not recognize (normalized, max 5, never names). */
@@ -217,6 +226,7 @@ export function parseDescription(description: string): ParsedDescription {
     recipients: [],
     occasions: [],
     avoid: [],
+    avoidStyles: [],
     gender: "any",
     age: null,
     unknown: [],
@@ -248,8 +258,9 @@ export function parseDescription(description: string): ParsedDescription {
     if (meanings) {
       result.meaningful++;
       for (const meaning of meanings) {
-        if (negate > 0 && meaning.interests) {
+        if (negate > 0 && (meaning.interests || meaning.styles)) {
           push(result.avoid, meaning.interests);
+          push(result.avoidStyles, meaning.styles);
           continue;
         }
         push(result.interests, meaning.interests);
@@ -272,6 +283,7 @@ export function parseDescription(description: string): ParsedDescription {
   }
 
   result.interests = result.interests.filter((tag) => !result.avoid.includes(tag));
+  result.styles = result.styles.filter((style) => !result.avoidStyles.includes(style));
   if (genders.size === 1) result.gender = [...genders][0] as Gender;
   if (result.age !== null && result.age < 13) push(result.recipients, ["child"]);
   else if (result.age !== null && result.age < 18) push(result.recipients, ["teen"]);

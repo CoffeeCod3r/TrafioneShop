@@ -350,12 +350,17 @@ type NullableKeys<Row> = {
 export const FEEDBACK_REASONS = ["too_expensive", "not_their_style", "already_has", "poor_quality"] as const;
 export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
 
-/** One vote on one product of one result. No personal data. */
+export type FeedbackSource = "free" | "paid";
+export type FeedbackKind = "product" | "dedication";
+
+/** One vote on one product of one result, or on the result's dedications (no product). No personal data. */
 export type FeedbackRow = {
   id: string;
   created_at: string;
   result_id: string;
-  product_id: string;
+  product_id: string | null;
+  source: FeedbackSource;
+  kind: FeedbackKind;
   vote: 1 | -1;
   reason: FeedbackReason | null;
   is_test: boolean;
@@ -412,7 +417,7 @@ export type Database = {
         "id" | "created_at" | "answers" | "tags" | "avoid" | "product_ids" | "reasons" | "paid_status" | "search_status"
       >;
       quiz_starts: TableDef<QuizStartRow, "id" | "created_at">;
-      feedback: TableDef<FeedbackRow, "id" | "created_at" | "is_test">;
+      feedback: TableDef<FeedbackRow, "id" | "created_at" | "is_test" | "source" | "kind">;
       product_stats: TableDef<ProductStatsRow, "impressions" | "clicks" | "up" | "down" | "quality_reports" | "updated_at">;
       allowed_shops: TableDef<AllowedShopRow, "id" | "active" | "has_affiliate" | "web_search" | "crawl_ok" | "has_jsonld" | "categories" | "tier">;
       clicks: TableDef<ClickRow, "id" | "created_at">;

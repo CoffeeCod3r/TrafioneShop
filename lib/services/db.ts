@@ -74,6 +74,8 @@ export type ProductsRepo = {
   /** In-stock products matching the query, highest price first (never ordered by commission; fit is ranked in code). */
   findCandidates(query: ProductCandidateQuery): Promise<ProductRow[]>;
   getByIds(ids: readonly string[]): Promise<ProductRow[]>;
+  /** Address (product page or outbound link) -> product id, for the addresses we know. */
+  findIdsByUrls(urls: readonly string[]): Promise<Map<string, string>>;
   /** The single query of the free algorithm (recommend_pool in SQL): hard filters only, scoring runs in code. */
   recommendPool(query: RecommendPoolQuery): Promise<RecommendPoolRow[]>;
   getById(id: string): Promise<ProductRow | null>;
@@ -153,7 +155,9 @@ export type AllowedShopsRepo = {
 
 export type FeedbackRepo = {
   /** One vote per product of a result: a second vote replaces the first. is_test is set by the implementation. */
-  upsert(row: Pick<FeedbackRow, "result_id" | "product_id" | "vote" | "reason">): Promise<void>;
+  upsert(row: Pick<FeedbackRow, "result_id" | "vote" | "reason" | "source"> & { product_id: string }): Promise<void>;
+  /** The one "were the dedications useful?" vote of a result. */
+  upsertDedication(row: Pick<FeedbackRow, "result_id" | "vote">): Promise<void>;
   /** For the admin panel. */
   listSince(since: string): Promise<FeedbackRow[]>;
 };
@@ -248,6 +252,12 @@ export type RecTagPatch = {
   tagged_at: string;
 };
 
+/** A product as catalog:tag:style sees it. */
+export type StyleTagSource = Pick<
+  ProductRow,
+  "id" | "name" | "category" | "description" | "tags" | "recipients" | "gift_types" | "lifestyles" | "rec_tags" | "tagged_at" | "gender" | "age_min" | "age_max"
+>;
+
 export type ProductTagPatch = { tags: string[]; recipients: string[]; gift_types: string[]; lifestyles: string[] };
 
 export type { PoolCoverageRow } from "../catalog-build/coverage.ts";
@@ -277,6 +287,8 @@ export type CatalogRepo = {
   /** In-stock products without recommendation tags (tagged_at null), for catalog:tag. */
   listForRecTagging(limit: number): Promise<RecTagSource[]>;
   saveRecTags(productId: string, patch: RecTagPatch): Promise<void>;
+  /** Every product the recommendations may show (active, or a partner feed product awaiting its first check). */
+  listForStyleTagging(): Promise<StyleTagSource[]>;
   /** Ready results of the warmed-up combinations: replaces the rows of the given combinations. */
   saveWarmResults(rows: WarmResultRow[]): Promise<void>;
   /**

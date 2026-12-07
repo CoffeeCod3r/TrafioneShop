@@ -28,3 +28,5 @@ jobs:
         run: npm run test:security
       - name: Admin login brute-force tests (demo database, no network)
         run: npm run test:admin-login
+      - name: Rating API tests (demo database, no network)
+        run: npm run test:feedback

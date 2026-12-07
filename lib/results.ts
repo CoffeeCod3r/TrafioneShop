@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { StyleProfile } from "@/lib/analyze/schema";
 import type { FreeSource, ProductRow, ResultPath, ResultRow, SearchStatus } from "@/lib/db";
 import { isAllowedTag } from "@/lib/tags";
+import { withProductIds } from "@/lib/paid/product-ids";
 import type { Dedications, WebPick } from "@/lib/paid/schema";
 import type { QuizAnswers } from "@/lib/quiz/schema";
 import type { GiftPick } from "@/lib/services/ai";
@@ -255,7 +256,7 @@ export async function getResultView(id: string): Promise<ResultView | null> {
       pick_summary: result.pick_summary ?? null,
       search_status: result.search_status,
       free_source: result.free_source,
-      webPicks: (result.web_picks as WebPick[] | null) ?? null,
+      webPicks: result.web_picks ? await withProductIds(result.web_picks as WebPick[]) : null,
       dedications: (result.dedications as Dedications | null) ?? null,
     },
     products,

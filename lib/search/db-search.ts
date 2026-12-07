@@ -20,7 +20,7 @@ import { isMockMode } from "@/lib/mode";
 import { affiliateNetworkDomains } from "@/lib/outbound";
 import { MIN_VERIFIED_WEB_PICKS, type Dedications, type WebPick } from "@/lib/paid/schema";
 import { parseDescription } from "@/lib/recommend/keywords";
-import { relatedOf } from "@/lib/recommend/taxonomy";
+import { isStyle, relatedOf } from "@/lib/recommend/taxonomy";
 import { applyDescription, band, BAND_WIDE, reasonFor, WEIGHTS, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
 import { quizAnswersSchema, type QuizAnswers } from "@/lib/quiz/schema";
 import { dedicationTemplates } from "@/lib/search/dedication-templates";
@@ -55,10 +55,13 @@ export type DbSearchDeps = {
 // ---------------------------------------------------------------------------
 
 /** The quiz plus the description (dictionary) plus the tags stored with the result (photo-derived on the ai_pick path). */
-export function deepWanted(answers: QuizAnswers, storedTags: readonly string[], storedAvoid: readonly string[]): Wanted {
+export function deepWanted(answers: QuizAnswers, storedTags: readonly string[], storedAvoid: readonly string[], styleProfile = ""): Wanted {
   let wanted = wantedFromQuiz(answers);
   const description = answers.description?.trim();
   if (description) wanted = applyDescription(wanted, parseDescription(description));
+  // Styles named in the stored style profile (photo path): the paid search never sees the photo itself.
+  const seen = styleProfile.split("Styl ze zdjęcia:")[1];
+  if (seen) wanted = { ...wanted, styles: [...new Set([...wanted.styles, ...seen.split(/[,.]/).map((part) => part.trim()).filter(isStyle)])] };
   const avoid = [...new Set([...wanted.avoid, ...storedAvoid.filter(isAllowedTag)])];
   const interests = [...new Set([...wanted.interests, ...storedTags.filter(isAllowedTag)])].filter((tag) => !avoid.includes(tag));
   return {
@@ -264,7 +267,7 @@ export async function runPaidDbSearch(job: SearchJob, deps: DbSearchDeps = {}): 
     const answers = quizAnswersSchema.safeParse(result?.answers);
     if (!result || !answers.success) return fail("invalid_result");
     const budget = result.budget_pln ?? answers.data.budget;
-    const wanted = deepWanted(answers.data, result.tags, result.avoid);
+    const wanted = deepWanted(answers.data, result.tags, result.avoid, result.style_profile ?? "");
     const seed = `${job.resultId}:paid`;
 
     // Never repeat the free picks of this result: by id, normalized link and name.

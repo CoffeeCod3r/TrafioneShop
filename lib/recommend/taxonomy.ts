@@ -29,8 +29,60 @@ export const STYLES = [
   "vintage",
   "kreatywny",
   "geekowski",
+  "gotycki",
+  "streetwear",
+  "boho",
+  "kawaii",
 ] as const;
 export type Style = (typeof STYLES)[number];
+
+/** A sub-style also counts as its parent: a gothic person likes alternative things too. */
+export const STYLE_PARENTS: Partial<Record<Style, Style>> = { gotycki: "alternatywny" };
+
+export function withStyleParents(styles: readonly Style[]): Style[] {
+  const out: Style[] = [...styles];
+  for (const style of styles) {
+    const parent = STYLE_PARENTS[style];
+    if (parent && !out.includes(parent)) out.push(parent);
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * "Dla kogo to prezent" phrases of a product (rec_tags.gift_for, set by npm run catalog:tag:style). A closed list:
+ * each phrase stands for the style or interest of the person it suits.
+ */
+export const GIFT_FOR = {
+  "dla fanów gotyku": { styles: ["gotycki", "alternatywny"] },
+  "dla alternatywnej duszy": { styles: ["alternatywny"] },
+  "dla minimalistów": { styles: ["minimalistyczny"] },
+  "dla miłośników elegancji": { styles: ["elegancki"] },
+  "dla romantycznych dusz": { styles: ["romantyczny"] },
+  "dla fanów vintage": { styles: ["vintage"] },
+  "dla fanów streetwearu": { styles: ["streetwear"] },
+  "dla aktywnych": { styles: ["sportowy"] },
+  "dla dusz boho": { styles: ["boho"] },
+  "dla fanów kawaii i pasteli": { styles: ["kawaii"] },
+  "dla domatorów": { styles: ["przytulny"] },
+  "dla miłośników klasyki": { styles: ["klasyczny"] },
+  "dla fanów biżuterii": { interests: ["biżuteria"] },
+  "dla fanów makijażu": { interests: ["makijaż"] },
+  "dla fanów manicure": { interests: ["paznokcie"] },
+  "dla miłośników świec i zapachów": { interests: ["świece", "zapachy"] },
+  "dla fanów pięknych wnętrz": { interests: ["dekoracje"] },
+} as const satisfies Record<string, { styles?: readonly string[]; interests?: readonly string[] }>;
+export type GiftFor = keyof typeof GIFT_FOR;
+export const GIFT_FOR_PHRASES = Object.keys(GIFT_FOR) as GiftFor[];
+export const isGiftFor = (value: string): value is GiftFor => Object.hasOwn(GIFT_FOR, value);
+
+/** The styles a product suits: its own ones plus those its gift_for phrases stand for. */
+export function productStyles(tags: { styles: readonly Style[]; gift_for?: readonly GiftFor[] }): Style[] {
+  const implied = (tags.gift_for ?? []).flatMap((phrase) => {
+    const meaning: { styles?: readonly Style[] } = GIFT_FOR[phrase] as { styles?: readonly Style[] };
+    return meaning.styles ?? [];
+  });
+  return [...new Set([...tags.styles, ...implied])];
+}
 
 /** Quiz occasion codes plus a few the description can name ("other" in the quiz means no occasion tag). */
 export const OCCASIONS = ["christmas", "st_nicholas", "birthday", "nameday", "anniversary", "valentines", "housewarming"] as const;
@@ -44,7 +96,12 @@ export type RecTags = {
   interests: Interest[];
   styles: Style[];
   occasions: Occasion[];
+  /** Only on products tagged by npm run catalog:tag:style. */
+  gift_for?: GiftFor[];
 };
+
+export const MAX_STYLES = 5;
+export const MAX_GIFT_FOR = 3;
 
 export const EMPTY_REC_TAGS: RecTags = { recipients: [], interests: [], styles: [], occasions: [] };
 
@@ -76,10 +133,14 @@ function onlyKnown<T extends string>(values: unknown, guard: (value: string) => 
 /** Reads a stored or AI-made tag set: unknown values are dropped, never kept. */
 export function parseRecTags(raw: unknown): RecTags {
   const value = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const giftFor = Array.isArray(value.gift_for)
+    ? [...new Set(value.gift_for.filter((item): item is GiftFor => typeof item === "string" && isGiftFor(item)))].slice(0, MAX_GIFT_FOR)
+    : [];
   return {
+    ...(giftFor.length > 0 ? { gift_for: giftFor } : {}),
     recipients: onlyKnown(value.recipients, isRecipient, RECIPIENTS.length),
     interests: onlyKnown(value.interests, isInterest, 8),
-    styles: onlyKnown(value.styles, isStyle, 4),
+    styles: onlyKnown(value.styles, isStyle, MAX_STYLES),
     occasions: onlyKnown(value.occasions, isOccasion, OCCASIONS.length),
   };
 }
@@ -87,10 +148,12 @@ export function parseRecTags(raw: unknown): RecTags {
 export function mergeRecTags(...sets: RecTags[]): RecTags {
   const merge = <K extends keyof RecTags>(key: K, max: number) =>
     [...new Set(sets.flatMap((set) => set[key] as string[]))].slice(0, max) as RecTags[K];
+  const giftFor = [...new Set(sets.flatMap((set) => set.gift_for ?? []))].slice(0, MAX_GIFT_FOR);
   return {
+    ...(giftFor.length > 0 ? { gift_for: giftFor } : {}),
     recipients: merge("recipients", RECIPIENTS.length),
     interests: merge("interests", 8),
-    styles: merge("styles", 4),
+    styles: merge("styles", MAX_STYLES),
     occasions: merge("occasions", OCCASIONS.length),
   };
 }
@@ -139,6 +202,9 @@ export const RELATED_INTERESTS: Partial<Record<Interest, Interest[]>> = {
   uroda: ["pielęgnacja", "perfumy"],
   pielęgnacja: ["uroda", "spa"],
   perfumy: ["uroda", "biżuteria"],
+  makijaż: ["uroda", "paznokcie", "pielęgnacja"],
+  paznokcie: ["makijaż", "uroda"],
+  zapachy: ["świece", "relaks", "dom"],
   moda: ["biżuteria", "torby"],
   biżuteria: ["moda", "zegarki"],
   zegarki: ["biżuteria", "moda"],
@@ -208,6 +274,9 @@ export const INTEREST_PHRASES: Partial<Record<Interest, string>> = {
   uroda: "dba o urodę",
   pielęgnacja: "dba o siebie",
   perfumy: "lubi perfumy",
+  makijaż: "lubi makijaż",
+  paznokcie: "dba o paznokcie",
+  zapachy: "lubi ładne zapachy w domu",
   moda: "lubi modę",
   biżuteria: "lubi biżuterię",
   relaks: "potrzebuje odpoczynku",
@@ -242,6 +311,10 @@ export const STYLE_PHRASES: Record<Style, string> = {
   vintage: "lubi styl retro",
   kreatywny: "lubi tworzyć",
   geekowski: "jest fanem technologii i popkultury",
+  gotycki: "ma gotycki styl",
+  streetwear: "lubi streetwear",
+  boho: "lubi styl boho",
+  kawaii: "lubi styl kawaii i pastele",
 };
 
 export function interestPhrase(tag: Interest): string {

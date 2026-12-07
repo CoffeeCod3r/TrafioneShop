@@ -1,0 +1,528 @@
+{
+  "label": "po3",
+  "total": 1.16,
+  "costUsd": 0.010844895,
+  "calls": 40,
+  "rows": [
+    {
+      "persona": "Dziewczyna 19, gotycki/alternatywny",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Naszyjnik ZAPIĘCIE KOŁO spinel CZERŃ kamienie naturalne czarny",
+          "category": "uroda",
+          "merchant": "ATdiament",
+          "price": 199,
+          "reason": "Naszyjnik ZAPIĘCIE KOŁO z czarną emalią pasuje do gotyckiego stylu i do czarnych ubrań, a biżuteria to ważny element je…",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Srebrne kolczyki KONICZYNA czarne onyks mini",
+          "category": "uroda",
+          "merchant": "ATdiament",
+          "price": 149,
+          "reason": "Kolczyki z czarnym onyksem idealnie komponują się z czarnymi ubraniami i alternatywnym klimatem, który wybrała.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Pakamera Black Cat, zegarek Makaliboo",
+          "category": "uroda",
+          "merchant": "Pakamera",
+          "price": 159,
+          "reason": "Zegarek Black Cat z czarną tarczą łączy alternatywny charakter z modą i biżuterią, czyli z jej zainteresowaniami.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "MEDINA - srebrny wisiorek z hebanem",
+          "category": "inne",
+          "merchant": "Jubilea.pl",
+          "price": 119.79,
+          "reason": "Wisiorek z hebanem to elegancka, alternatywna biżuteria dla dziewczyny w wieku 19 lat, która lubi wyraziste dodatki.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Pakamera Pasek do aparatu jeansowy z czarnymi haftami",
+          "category": "technologia",
+          "merchant": "Pakamera",
+          "price": 130,
+          "reason": "Bo ma alternatywny styl.",
+          "ai": false,
+          "score": 0
+        }
+      ],
+      "mean": 1.4
+    },
+    {
+      "persona": "Chłopak, streetwear i sneakersy",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Mister Tee ANIME - T-shirt z nadrukiem/czarny",
+          "category": "moda",
+          "merchant": "Zalando",
+          "price": 67,
+          "reason": "Dla kogoś, kto stawia na streetwear, ten t-shirt z nadrukiem w czarnym kolorze pasuje do codziennego, miejskiego stylu.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Pakamera Sweter w sportowym stylu - SWE322 zielony MKM",
+          "category": "sport",
+          "merchant": "Pakamera",
+          "price": 177,
+          "reason": "Sweter w sportowym stylu w luźnym kroju dopełni bluzy oversize i streetwearowy look.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Xiaomi Smart Band 11 Active Grey",
+          "category": "technologia",
+          "merchant": "Ceneo",
+          "price": 122.11,
+          "reason": "Opaska sportowa do aktywności pasuje do osoby, która lubi sneakersy i styl sportowy na co dzień.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Koszulka t-shirt Singapore GP Formula 1",
+          "category": "hobby",
+          "merchant": "gadzetyrajdowe.pl",
+          "price": 139,
+          "reason": "Koszulka z motywem Formuły 1 łączy sportowego ducha z modą streetwearową, co odpowiada zainteresowaniu sportem.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Galaktyczny Głośnik z Projektorem",
+          "category": "muzyka-film",
+          "merchant": "Ministerstwo Gadżetów",
+          "price": 159,
+          "reason": "Projektor z głośnikiem to świetny prezent dla kogoś, kto słucha rapu i ceni muzykę w domowej przestrzeni.",
+          "ai": true,
+          "score": 0
+        }
+      ],
+      "mean": 1
+    },
+    {
+      "persona": "Mama boho, rośliny",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Pakamera Wianek z suszonych kwiatów, 50 cm",
+          "category": "dom",
+          "merchant": "Pakamera",
+          "price": 175,
+          "reason": "Wianek z suszonych kwiatów pasuje do boho i uwielbienia roślin, a naturalne materiały tworzą przytulny klimat w domu.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Pakamera Ceramiczna doniczka wisząca - boho",
+          "category": "dom",
+          "merchant": "Pakamera",
+          "price": 140,
+          "reason": "Ceramiczna doniczka wisząca z naturalnych materiałów, dla kogoś kto kocha rośliny i dba o przytulne wnętrze.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Dworzysk Zestaw herbaciany Kwiaty Pogody",
+          "category": "dom",
+          "merchant": "Świeżo Palona",
+          "price": 126.8,
+          "reason": "Zestaw herbaciany z motywem kwiatów pogody dla domatora, który lubi rośliny i spędza czas w domu.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Herbata Pu Erh Shu - Zhu Ye Pu'er - Zapach bambusa 100 g",
+          "category": "kawa-herbata",
+          "merchant": "Czajownia",
+          "price": 104,
+          "reason": "Herbata o zapachu bambusa w klimacie boho dla domatorki, która ceni naturalne, ekologiczne rzeczy.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Srebrny naszyjnik BAMBUS",
+          "category": "uroda",
+          "merchant": "ATdiament",
+          "price": 149,
+          "reason": "Bo dba o planetę i lubi styl boho.",
+          "ai": false,
+          "score": 0
+        }
+      ],
+      "mean": 1.2
+    },
+    {
+      "persona": "Tata minimalista, technologia",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Zestaw klawiatura + mysz Kensington bezprzewodowa i ergonomiczna Pro F",
+          "category": "technologia",
+          "merchant": "Ceneo",
+          "price": 272.17,
+          "reason": "Dla kogoś, kto lubi technologię, praktyczna klawiatura i mysz do pracy, z ergonomicznym kształtem na co dzień.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Timemore Chestnut C3 ESP PRO młynek do kawy czarny",
+          "category": "kawa-herbata",
+          "merchant": "Świeżo Palona",
+          "price": 291.51,
+          "reason": "Czarny młynek do kawy o prostej formie pasuje do minimalizmu i prostych czarnych rzeczy w domowym rytuale.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Lampa biurkowa KARBON beżowa",
+          "category": "dom",
+          "merchant": "Iluminar",
+          "price": 199,
+          "reason": "Beżowa lampa biurkowa w minimalistycznym, nowoczesnym stylu pasuje do szarych i spokojnych barw w biurze.",
+          "ai": true,
+          "score": 0
+        },
+        {
+          "name": "Drewniany Stolik do Laptopa",
+          "category": "technologia",
+          "merchant": "Ministerstwo Gadżetów",
+          "price": 159,
+          "reason": "Drewniany stolik do laptopa o minimalistycznej formie to praktyczny dodatek dla kogoś, kto lubi nowinki techniczne.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Pakamera Marmollada - etui filcowe MACBOOK air 13,3-13,6 turkus + C",
+          "category": "technologia",
+          "merchant": "Pakamera",
+          "price": 159,
+          "reason": "Filcowe etui na laptopa to praktyczny gadżet, który chroni sprzęt i pasuje do prostego, minimalistycznego stylu.",
+          "ai": true,
+          "score": 0
+        }
+      ],
+      "mean": 1
+    },
+    {
+      "persona": "Przyjaciółka kawaii, pastele",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Ziaja Zestaw Kosmetyków Marshmallow",
+          "category": "uroda",
+          "merchant": "Ceneo",
+          "price": 58.5,
+          "reason": "Pastelowe, słodkie kosmetyki w klimacie marshmallow dopasują się do Twojego zamiłowania do pasteli i uroda.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Lampka Nocna Kotek Kawaii",
+          "category": "dom",
+          "merchant": "Ministerstwo Gadżetów",
+          "price": 74,
+          "reason": "Lampka z kotkiem to słodka rzecz z kotkami, która wpisze się w kawaii i przytulny wystrój pokoju.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Pakamera Słodkie Kolczyki Spalone Tosty",
+          "category": "inne",
+          "merchant": "Pakamera",
+          "price": 69,
+          "reason": "Kolczyki w stylu kawaii z zabawnym motywem pasują do Twojego zamiłowania do stylu kawaii i biżuterii.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "KIN PASTELE JUMBO EKSTRA SUCHE 12 KOL. 8552",
+          "category": "kreatywne",
+          "merchant": "Koh-i-noor.pl",
+          "price": 54.56,
+          "reason": "Zestaw pasteli to dobry wybór dla osoby o artystycznej duszy, która ceni kreatywność i rysowanie.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Koszulki z długim rękawem z tiulowymi falbankami, 2 sztuki",
+          "category": "moda",
+          "merchant": "Tchibo",
+          "price": 59.99,
+          "reason": "Koszulki z tiulowymi falbankami w stylu kawaii i romantycznym to ubrania idealne do kawaii.",
+          "ai": true,
+          "score": 1
+        }
+      ],
+      "mean": 1.4
+    },
+    {
+      "persona": "Dziewczyna romantyczka",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Naszyjnik kamienie naturalne selenit pudrowy CANDY",
+          "category": "uroda",
+          "merchant": "ATdiament",
+          "price": 165,
+          "reason": "Delikatny naszyjnik z selenitu w pudrowym kolorze pasuje do Twojej osoby, która docenia delikatną biżuterię i romantycz…",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "WAŻKI - srebrny wisiorek z lawenderem",
+          "category": "uroda",
+          "merchant": "Jubilea.pl",
+          "price": 136.73,
+          "reason": "Srebrny wisiorek z lawendą w romantycznym, vintage klimacie dobrze oddaje jej romantyczną naturę i zamiłowanie do delik…",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Romantyczne Świeczki Czekoladki",
+          "category": "kuchnia",
+          "merchant": "Ministerstwo Gadżetów",
+          "price": 109,
+          "reason": "Romantyczne świeczki w kształcie czekoladek tworzą nastrojową atmosferę, idealną dla romantyczki lubiącej nastrojowe św…",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Pakamera Zestaw BEAUTY BOX Lawendowy relaks",
+          "category": "dom",
+          "merchant": "Pakamera",
+          "price": 103,
+          "reason": "Zestaw z lawendowym relaksem i świecą zapewni nastrojowy wieczór, zgodny z jej zamiłowaniem do nastrojowych świec.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "RÓŻA 3D Kwiat Miłości ♥ mega duży ozdobny świecznik • GRAWER 3D",
+          "category": "dom",
+          "merchant": "Kryształy3D",
+          "price": 199,
+          "reason": "Ozdobny świecznik w kształcie róży z grawerem nawiązuje do jej miłości do róż i romantycznego wystroju wnętrz.",
+          "ai": true,
+          "score": 2
+        }
+      ],
+      "mean": 1.6
+    },
+    {
+      "persona": "Przyjaciel vintage, winyle",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Pakamera Sztruksowe etui na książkę, prezent dla miłośniczki czytania",
+          "category": "ksiazki",
+          "merchant": "Pakamera",
+          "price": 109,
+          "reason": "Sztruksowe etui na książkę z vintage klimatem pasuje do lubiącej czytać osoby, która ceni klimat dawnych lat.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Swam Stojak płyty winylowe winyl organizer now playing muzyka drewnian",
+          "category": "muzyka-film",
+          "merchant": "Ceneo",
+          "price": 99,
+          "reason": "Stojak na płyty winylowe przyda się przy kolekcji winyli i muzyki, a jego retro wygląd pasuje do klimatu vintage.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Pakamera Zdjęcie w ramie z Passe-Partout Tramwaj przy Kościele św. Wojciecha 20x20 cm",
+          "category": "technologia",
+          "merchant": "Pakamera",
+          "price": 191,
+          "reason": "Rama z motywem tramwaju przy Koście nawiązuje do starych miejskich klimatów, bliskich wspomnieniom o starym kinie.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Galaktyczny Głośnik z Projektorem",
+          "category": "muzyka-film",
+          "merchant": "Ministerstwo Gadżetów",
+          "price": 159,
+          "reason": "Głośnik z projektorem to prezent dla miłośniczki filmów, który łączy seanse domowe z muzyką.",
+          "ai": true,
+          "score": 0
+        },
+        {
+          "name": "Książka o kawie i herbacie Packaged for Life: Coffee & Tea",
+          "category": "ksiazki",
+          "merchant": "Świeżo Palona",
+          "price": 135.59,
+          "reason": "Książka o kawie i herbacie w klasycznym, przytulnym stylu sprawdzi się u miłośniczki książek przy domowym relaksie.",
+          "ai": true,
+          "score": 0
+        }
+      ],
+      "mean": 0.8
+    },
+    {
+      "persona": "Szefowa elegancka",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Pakamera SPINKI do koszuli - Squares II czarny kamień - ekspresowy prezent",
+          "category": "kawa-herbata",
+          "merchant": "Pakamera",
+          "price": 129,
+          "reason": "Ponieważ jest pani elegancka i ceni klasykę, minimalistyczne spinki z czarnym kamieniem pasują do jej stylu w biurze.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Classico Italiano kawa ziarnista 3 kg 3 x 1 kg",
+          "category": "kawa-herbata",
+          "merchant": "Świeżo Palona",
+          "price": 129,
+          "reason": "Dla kogoś, kto ceni rzeczy w dobrym gatunku, luksusowa kawa ziarnista Classico Italiano to trafny wybór do codziennej k…",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Kalendarz adwentowy z kawą Christmas Land – prezent na święta i Mikołajki | Cup&You",
+          "category": "kawa-herbata",
+          "merchant": "Cup&You",
+          "price": 99,
+          "reason": "Kalendarz adwentowy z kawą to praktyczny prezent świąteczny, który wspiera planowanie dni w biurze w okresie przedświąt…",
+          "ai": true,
+          "score": 0
+        },
+        {
+          "name": "Pakamera Trójpak Notesów - gwiezdny Charcik",
+          "category": "technologia",
+          "merchant": "Pakamera",
+          "price": 89,
+          "reason": "Notesy do planowania zadań są praktycznym dodatkiem do pracy w biurze i pomagają utrzymać porządek w obowiązkach.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Czekoladki Zestaw pralinek 4x4x3",
+          "category": "kuchnia",
+          "merchant": "ChocoBox",
+          "price": 131,
+          "reason": "Elegancki zestaw czekoladek to klasyczny upominek świąteczny, który pasuje do eleganckiego stylu.",
+          "ai": true,
+          "score": 0
+        }
+      ],
+      "mean": 0.8
+    },
+    {
+      "persona": "Chłopak sportowy, biega",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Rockbros Bidon termiczny sportowy 35210029002",
+          "category": "sport",
+          "merchant": "Ceneo",
+          "price": 80.99,
+          "reason": "Dla kogoś, kto biega codziennie, bidon termiczny przyda się na każdym treningu i dłuższym wyjściu.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Xiaomi Smart Band 11 Active Grey",
+          "category": "technologia",
+          "merchant": "Ceneo",
+          "price": 122.11,
+          "reason": "Opaska Xiaomi z trybem Active pasuje do fitness, bo mierzy aktywność i tętno podczas codziennych treningów.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Scyzoryk Victorinox Sportsman 0.3803",
+          "category": "sport",
+          "merchant": "scyzoryki.net",
+          "price": 119,
+          "reason": "Scyzoryk Sportsman to funkcjonalne rzeczy na każdą wyprawę, a sportowy charakter pasuje do aktywnego stylu.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Zapięcie Blokada do Roweru",
+          "category": "sport",
+          "merchant": "Ministerstwo Gadżetów",
+          "price": 56,
+          "reason": "Zapięcie do roweru to praktyczny dodatek dla osoby uprawiającej sport, zabezpieczający sprzęt przed kradzieżą.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Kubek termiczny CONSTANT 0.4 l, nierdzewny",
+          "category": "jedzenie",
+          "merchant": "Tescoma",
+          "price": 129,
+          "reason": "Termiczny kubek CONSTANT to funkcjonalna rzecz na co dzień, przydatna po treningu i w drodze.",
+          "ai": true,
+          "score": 0
+        }
+      ],
+      "mean": 1.2
+    },
+    {
+      "persona": "Babcia, przytulne wnętrze",
+      "source": "ai_pick",
+      "products": [
+        {
+          "name": "Świeca rustykalna zapachowa średnia 18 cm, waniliowa",
+          "category": "dom",
+          "merchant": "Kadax",
+          "price": 53.99,
+          "reason": "Przytulne wnętrze zyska na rustykalnej świecy waniliowej, która ociepli każdy pokój i pasuje do dekoracji.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Świeca o zapachu naszych dram – personalizowany prezent dla przyjaciółki",
+          "category": "dom",
+          "merchant": "forsomeone.pl",
+          "price": 48.9,
+          "reason": "Świeca o zapachu wspomnień to zapach do domu, który przypomina ciepło rodzinnych chwil przy świętach.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "Homla TRINKIE kubki świąteczne ze śnieżynką 2 szt. 360 ml",
+          "category": "kawa-herbata",
+          "merchant": "Świeżo Palona",
+          "price": 41.41,
+          "reason": "Świąteczne kubki na herbatę to praktyczny, niegadżetowy prezent dla osoby, która lubi herbatę.",
+          "ai": true,
+          "score": 1
+        },
+        {
+          "name": "English Tea Shop zestaw 36 herbat w metalowej puszcze Your Wellness Collection",
+          "category": "kawa-herbata",
+          "merchant": "Świeżo Palona",
+          "price": 68.84,
+          "reason": "Zestaw 36 herbat w metalowej puszce to wygodny sposób na herbatę w domowym zaciszu, bez zbędnych gadżetów.",
+          "ai": true,
+          "score": 2
+        },
+        {
+          "name": "Zestaw Dyfuzor Zapachowy + Mydlane Róże - Prezent na Walentynki dla Żony Dziewczyny Niej",
+          "category": "uroda",
+          "merchant": "Jagadżet.pl",
+          "price": 42.9,
+          "reason": "Dyfuzor zapachowy to dekoracyjny zapach do domu, bez gadżetowego charakteru.",
+          "ai": true,
+          "score": 0
+        }
+      ],
+      "mean": 1.2
+    }
+  ]
+}

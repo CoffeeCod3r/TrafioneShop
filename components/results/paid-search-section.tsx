@@ -16,6 +16,7 @@ import {
 
 import { fromWebPick } from "@/components/products/adapters";
 import { ProductCard } from "@/components/products/product-card";
+import { DedicationFeedback } from "@/components/results/dedication-feedback";
 import { Button } from "@/components/ui/button";
 import { track } from "@/lib/analytics/client";
 import type { PaidStatus } from "@/lib/db";
@@ -87,7 +88,7 @@ export function PaidSearchSection({
             ))}
           </ol>
         )}
-        {found > 0 && dedications && <DedicationList dedications={dedications} />}
+        {found > 0 && dedications && <DedicationList resultId={resultId} dedications={dedications} />}
       </Section>
     );
   }
@@ -100,7 +101,7 @@ export function PaidSearchSection({
             <ProductCard key={pick.url} card={fromWebPick(pick, index, resultId)} />
           ))}
         </ol>
-        {dedications && <DedicationList dedications={dedications} />}
+        {dedications && <DedicationList resultId={resultId} dedications={dedications} />}
       </Section>
     );
   }
@@ -480,7 +481,7 @@ function PackRedeem({
   );
 }
 
-function DedicationList({ dedications }: { dedications: Dedications }) {
+function DedicationList({ resultId, dedications }: { resultId: string; dedications: Dedications }) {
   const [copied, setCopied] = useState<number | null>(null);
 
   async function copy(text: string, index: number) {
@@ -505,6 +506,7 @@ function DedicationList({ dedications }: { dedications: Dedications }) {
           </Button>
         </div>
       ))}
+      <DedicationFeedback resultId={resultId} />
     </div>
   );
 }
