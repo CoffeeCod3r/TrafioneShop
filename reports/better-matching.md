@@ -3,8 +3,8 @@
 ## Najważniejsze
 
 - **Cel evalu (średnia ≥ 1,6) NIE został osiągnięty:** 1,10 przed, 1,16 po. Różnica mieści się w szumie sędziego.
-- **Konto Anthropic nie ma środków** (API: „credit balance is too low”, 2026-12-07). Jeśli produkcja używa tego samego klucza, darmowe wyniki lecą ścieżką zapasową (algorytm), dedykacje z szablonów, a płatne wyszukiwanie AI w sieci (`PAID_WEB_SEARCH=true`) skończyłoby się zwrotem. Trzeba doładować konto.
-- **Wywołanie ze zdjęciem (`save_style_profile`) nie było sprawdzone na prawdziwym API**, tylko w testach bez sieci i w trybie demo. Po doładowaniu: jedna próba na zdjęciu bez ludzi (np. płasko ułożone ubrania).
+- Konto Anthropic 2026-12-07 chwilowo nie miało środków; po doładowaniu dokończono strojenie (niżej).
+- Odczyt stylu ze zdjęcia sprawdzony na prawdziwym API na narysowanym obrazku bez ludzi (czarne ubrania, srebrna biżuteria, bordowa szminka): style gotycki, minimalistyczny, alternatywny, confidence 0,7, 3,9 s, 0,0006 USD. Na prawdziwych zdjęciach osób nie testowany.
 - **Zrzutu płatnego wyniku nie ma:** tryb auto dwukrotnie odmówił mi uruchomienia serwera z worktree. Polecenie poniżej.
 
 ## 0. Stan przed zmianą (origin/main)
@@ -201,7 +201,16 @@ export async function writeDedicationsWithClaude(
 | Babcia, przytulne wnętrze | 1.20 | 1.20 | Świeca rustykalna zapachowa średnia 18 cm, waniliowa (2)<br>Świeca o zapachu naszych dram – personalizowany prezent dla przyjaciół (1)<br>Homla TRINKIE kubki świąteczne ze śnieżynką 2 szt. 360 ml (1)<br>English Tea Shop zestaw 36 herbat w metalowej puszcze Your Wellness Co (2)<br>Zestaw Dyfuzor Zapachowy + Mydlane Róże - Prezent na Walentynki dla Żo (0) |
 | **Średnia** | **1.10** | **1.16** | |
 
-**Dlaczego poniżej celu:** gdy sędzia ocenił wszystkich 30 kandydatów, najlepsza piątka dawała średnio 1,94, więc dobre produkty są na liście (to górne oszacowanie). Słabym ogniwem jest wybór jednym wywołaniem Haiku. Dwa dodatkowe warianty promptu nic nie zmieniły. Niesprawdzony pomysł (zabrakło środków): AI najpierw ocenia każdego kandydata 0–2, potem wybiera, a oceny porządkują zastępstwa. Część słabych pozycji to też błędne kategorie i tagi w katalogu.
+**Dlaczego poniżej celu.** Porównałem sposoby wyboru na tych samych kandydatach i z zapamiętanymi ocenami sędziego (2 powtórzenia × 10 person; liczby porównywalne tylko między sobą, nie z tabelą wyżej):
+
+| Wariant wyboru | Średnia | Czas wywołań doboru |
+| --- | --- | --- |
+| obecny kod | 1,28–1,30 | 3,3 s |
+| ocena wszystkich kandydatów w tym samym wywołaniu (dwie postaci) | 1,17–1,34 | 3,2–3,3 s |
+| osobne wywołanie oceniające, potem wybór | 1,31 | ostatnie z dwóch 4,9 s |
+| wybór z włączonym myśleniem | 1,32 | 25 s (maks. 61 s), przekracza limit |
+
+Żaden nie jest wyraźnie lepszy, więc kodu nie zmieniałem. Sprawdziłem też sędziego: te same produkty w innym towarzystwie dostają tę samą ocenę w 76% przypadków. Najlepsza piątka z 30 kandydatów ma 1,86, ale przy ponownej ocenie tylko **1,66**: to praktyczny sufit przy tym sędzim, jeszcze przed regułami sklepów i kategorii. Cel 1,6 wymagałby więc niemal bezbłędnego wyboru. Najsłabsze sufity mają vintage (1,20) i streetwear (1,40), czyli tam brakuje produktów w katalogu. Dalej warto: uzupełnić katalog w tych stylach, poprawić błędne kategorie i tagi, a cel mierzyć stabilniejszym sędzią albo ręczną oceną.
 
 ## Koszty
 
@@ -209,8 +218,8 @@ export async function writeDedicationsWithClaude(
 | --- | --- |
 | Tagowanie stylów (Batch, limit 1,50) | 0,080 |
 | 4 przebiegi evalu | 0,039 |
-| Diagnostyka (sufit, warianty promptu; w części szacunek) | ok. 0,12 |
-| **Razem** | **ok. 0,24** |
+| Diagnostyka i strojenie (sufit, warianty, sędzia; w części szacunek) | ok. 0,32 |
+| **Razem** | **ok. 0,44** |
 
 ## Zrzut płatnego wyniku (do zrobienia)
 
