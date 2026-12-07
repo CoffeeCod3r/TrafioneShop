@@ -343,6 +343,29 @@ console.log("\nEksploracja: 1 z 5 miejsc dla nowego produktu");
   check(ids(score.withExploration(known, [...known, offTopic])) === "a,b,c,d,e", "nowy, ale niepasujący do quizu: bez zmian");
 }
 
+console.log("\nPula kandydatów: cache i filtry dla bazy");
+{
+  const { createPoolCache } = await import("../lib/services/impl/pool-cache.ts");
+  let now = 0;
+  let calls = 0;
+  const cached = createPoolCache<number>(1000, 2, () => now);
+  const load = async () => ++calls;
+  const [first, second] = await Promise.all([cached("a", load), cached("a", load)]);
+  check(first === 1 && second === 1, "równoczesne żądania o to samo -> jedno zapytanie");
+  now = 999;
+  check((await cached("a", load)) === 1, "w czasie ważności z pamięci");
+  now = 1001;
+  check((await cached("a", load)) === 2, "po wygaśnięciu nowe zapytanie");
+  await cached("b", load);
+  await cached("c", load);
+  check((await cached("a", load)) === 5, "limit wpisów: najstarszy wypada");
+  await cached("x", async () => Promise.reject(new Error("timeout"))).catch(() => undefined);
+  check((await cached("x", async () => 7)) === 7, "błąd nie jest zapamiętywany");
+
+  const ranking = score.poolRanking(wanted, ["id-1"]);
+  check(ranking.interests === wanted.interests && ranking.rangeLow === wanted.budget * 0.4 && ranking.excludeIds?.[0] === "id-1", "filtry dla bazy z odpowiedzi quizu");
+}
+
 rmSync(tempDir, { recursive: true, force: true });
 console.log(failures === 0 ? "\nWszystkie testy przeszły." : `\nNiepowodzenia: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

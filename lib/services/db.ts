@@ -63,6 +63,28 @@ export type RecommendPoolQuery = {
   /** Affiliate network hosts allowed besides allowed_shops (lib/outbound.ts affiliateNetworkDomains()). */
   networkDomains: readonly string[];
   limit: number;
+  /**
+   * What the quiz asks for. With it the database applies the hard filters itself, ranks by tags and returns at most
+   * 200 candidates (recommend_candidates); without it, the whole pool up to `limit` (recommend_pool).
+   */
+  ranking?: PoolRanking;
+};
+
+export type PoolRanking = {
+  interests: readonly string[];
+  lifestyleInterests: readonly string[];
+  related: readonly string[];
+  avoid: readonly string[];
+  recipients: readonly string[];
+  styles: readonly string[];
+  occasions: readonly string[];
+  gender: string;
+  age: number | null;
+  lifestyle: string | null;
+  giftType: string | null;
+  /** Lower end of the budget range: cheaper products rank after the ones inside it. */
+  rangeLow: number;
+  excludeIds?: readonly string[];
 };
 
 export type ProductsRepo = {
@@ -74,7 +96,7 @@ export type ProductsRepo = {
   /** In-stock products matching the query, highest price first (never ordered by commission; fit is ranked in code). */
   findCandidates(query: ProductCandidateQuery): Promise<ProductRow[]>;
   getByIds(ids: readonly string[]): Promise<ProductRow[]>;
-  /** The single query of the free algorithm (recommend_pool in SQL): hard filters only, scoring runs in code. */
+  /** The single query of the free algorithm: hard filters (and a first ranking) in SQL, the scoring runs in code. */
   recommendPool(query: RecommendPoolQuery): Promise<RecommendPoolRow[]>;
   getById(id: string): Promise<ProductRow | null>;
   /**
@@ -91,6 +113,8 @@ export type ResultStatsRow = Pick<ResultRow, "id" | "created_at" | "price_varian
 export type ResultsRepo = {
   create(row: Insert<"results">): Promise<ResultRow>;
   getById(id: string): Promise<ResultRow | null>;
+  /** Several results in one query (never one query per id). */
+  getByIds(ids: readonly string[]): Promise<ResultRow[]>;
   update(id: string, patch: Update<"results">): Promise<void>;
   /**
    * Atomically moves paid_status from "none" to "pending". Returns false when the result

@@ -442,6 +442,25 @@ export type Recommendation = {
   ms: number;
 };
 
+/** What the database needs to filter and pre-rank the candidates itself (recommend_candidates). */
+export function poolRanking(wanted: Wanted, excludeIds: readonly string[] = []) {
+  return {
+    interests: wanted.interests,
+    lifestyleInterests: wanted.lifestyleInterests,
+    related: wanted.related ?? [],
+    avoid: wanted.avoid,
+    recipients: wanted.recipients,
+    styles: wanted.styles,
+    occasions: wanted.occasions,
+    gender: wanted.gender,
+    age: wanted.age,
+    lifestyle: wanted.lifestyle ?? null,
+    giftType: wanted.giftType ?? null,
+    rangeLow: budgetRange(wanted.budget).low,
+    ...(excludeIds.length > 0 ? { excludeIds } : {}),
+  };
+}
+
 /**
  * Runs the algorithm. `seed` is the id of the result being created. One query; a second one only when the
  * widened range holds fewer than 5 products (then any price up to the budget).
@@ -454,10 +473,11 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
   // Products that share a wanted (or related) interest come first in the query, so a large pool never hides them.
   const tags = [...wanted.interests, ...wanted.lifestyleInterests, ...(wanted.related ?? [])];
   const recipient = wanted.recipients[0];
-  let rows = await products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
+  const ranking = poolRanking(wanted);
+  let rows = await products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient, ranking });
   let ranked = preferCatalog(rankPool(rows, wanted, seed));
   if (ranked.length < TOP_N) {
-    rows = await products.recommendPool({ minPrice: 0, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient });
+    rows = await products.recommendPool({ minPrice: 0, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient, ranking });
     ranked = preferCatalog(rankPool(rows, wanted, seed));
   }
   const top = withExploration(pickDiverse(ranked), ranked);
