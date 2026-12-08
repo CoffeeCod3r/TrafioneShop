@@ -6,6 +6,7 @@
  */
 import type { ProductRow } from "../db.ts";
 import { isAllowedTag, normalizeForMatching, tagsForProduct } from "../tags.ts";
+import { parseAgeMarks } from "./age.ts";
 import {
   EMPTY_REC_TAGS,
   isRecipient,
@@ -80,7 +81,7 @@ export function ruleTags(product: RuleInput): RuleTags {
   return {
     tags: mergeRecTags(EMPTY_REC_TAGS, { recipients, interests: interests.slice(0, 8), styles, occasions }),
     gender,
-    ageMin: null,
+    ageMin: parseAgeMarks(`${product.name} | ${product.category ?? ""}`).min,
     ageMax: kids ? 12 : null,
   };
 }

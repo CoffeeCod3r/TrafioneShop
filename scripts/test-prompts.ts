@@ -61,7 +61,7 @@ const PERSONAS: Persona[] = [
     name: "2. wieczny student, planszówki i kawa",
     description: "wieczny student, gra w planszówki, pije dużo kawy",
     answers: {
-      recipient: "boyfriend",
+      recipient: "partner", gender: "m",
       budget: 100,
       occasion: "christmas",
       interests: ["technologia", "filmy", "sport"],

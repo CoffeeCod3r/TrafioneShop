@@ -156,6 +156,17 @@ export const SHOP_CANDIDATES: Record<string, { domain: string; name: string }[]>
   muzyka: [{ domain: "thomann.de", name: "Thomann" }, { domain: "sklepmuzyczny.pl", name: "Sklep muzyczny" }],
 };
 
+/** Children's shops for weak age cells of coverage:report. Proposals only: not probed, not part of the shop list. */
+export const CHILD_SHOP_CANDIDATES: { domain: string; name: string; note: string }[] = [
+  { domain: "smyk.com", name: "Smyk", note: "zabawki, niemowlęta, wszystkie grupy wieku" },
+  { domain: "lego.com", name: "LEGO", note: "klocki, w tym DUPLO" },
+  { domain: "empik.com", name: "Empik Kids", note: "książki i zabawki; dziś blokuje pobieranie stron, realnie tylko przez feed partnerski" },
+  { domain: "tuliko.pl", name: "Tuliko", note: "zabawki i prezenty dla najmłodszych" },
+  { domain: "natuli.pl", name: "Natuli", note: "księgarnia dziecięca" },
+  { domain: "czytam.pl", name: "Czytam.pl", note: "księgarnia z działem dziecięcym" },
+  { domain: "mamissima.pl", name: "Mamissima", note: "niemowlęta 0–2" },
+];
+
 /** Problems with the list itself (used by the test): duplicates, unknown interests, bad domains. */
 export function validateSeeds(seeds: readonly ShopSeed[] = SHOP_SEEDS): string[] {
   const problems: string[] = [];

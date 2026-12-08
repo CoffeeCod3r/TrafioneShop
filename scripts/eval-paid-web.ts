@@ -49,10 +49,10 @@ type Persona = { name: string; answers: QuizAnswers };
 // The first five personas of eval:free that need no photo (copied from scripts/eval-free.ts).
 const PERSONAS: Persona[] = [
   { name: "Mama 50 lat, lubi ogród", answers: { recipient: "mom", budget: 200, occasion: "christmas", interests: ["ogród", "rośliny", "gotowanie"], lifestyle: "homebody", giftType: "practical", description: "50 lat, lubi ogród" } },
-  { name: "Dziewczyna 19, alternatywka, kocha koty", answers: { recipient: "girlfriend", budget: 100, occasion: "birthday", interests: ["koty", "muzyka", "moda"], lifestyle: "artist", giftType: "thing", description: "19 lat, alternatywka, kocha koty" } },
+  { name: "Dziewczyna 19, alternatywka, kocha koty", answers: { recipient: "partner", gender: "f", budget: 100, occasion: "birthday", interests: ["koty", "muzyka", "moda"], lifestyle: "artist", giftType: "thing", description: "19 lat, alternatywka, kocha koty" } },
   { name: "Tata, nic nie lubi", answers: { recipient: "dad", budget: 100, occasion: "christmas", interests: ["dom", "relaks", "kawa"], lifestyle: "homebody", giftType: "practical", description: "nic nie lubi" } },
   { name: "Brat 15, gry", answers: { recipient: "friend", budget: 200, occasion: "birthday", interests: ["gry", "technologia", "anime"], lifestyle: "gamer", giftType: "funny", description: "brat 15, gry" } },
-  { name: "Szef, sam quiz", answers: { recipient: "boss", budget: 200, occasion: "christmas", interests: ["kawa", "biuro", "planowanie"], lifestyle: "workaholic", giftType: "practical" } },
+  { name: "Szef, sam quiz", answers: { recipient: "other", budget: 200, occasion: "christmas", interests: ["kawa", "biuro", "planowanie"], lifestyle: "workaholic", giftType: "practical" } },
 ];
 
 type Row = {

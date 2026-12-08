@@ -13,6 +13,8 @@ type Meaning = {
   recipients?: Recipient[];
   occasions?: Occasion[];
   gender?: Exclude<Gender, "any">;
+  /** Name stem the products should have (a wish narrower than any tag). */
+  keywords?: string[];
 };
 
 /**
@@ -24,6 +26,8 @@ const DICTIONARY: [string, Meaning][] = [
   ["kot kota koty kotow kotem kotek kotki kotka kotkiem kocur* koci* kociar* kotami", { interests: ["koty", "zwierzęta"] }],
   ["pies psa psy psem psow piesek piesk* psiak* psiar* psina psiaki szczeniak*", { interests: ["psy", "zwierzęta"] }],
   ["zwierz* zwierzak* zwierzat* krolik* chomik* rybki akwar* papug* kon konie koni jezdziectw*", { interests: ["zwierzęta"] }],
+  ["dinozaur* dino dinusie", { interests: ["zabawki"], keywords: ["dinozaur", "dino "] }],
+  ["klocki klockow klockami lego duplo", { interests: ["zabawki"], keywords: ["klock", "lego", "duplo"] }],
   // Food & drink
   ["kawa kawy kawe kawka kawke kawosz* kawiar* espresso latte cappuccino barist*", { interests: ["kawa"] }],
   ["herbat* herbaciar* yerba matcha", { interests: ["herbata"] }],
@@ -190,6 +194,7 @@ export type ParsedDescription = {
   avoid: Interest[];
   gender: Gender;
   age: number | null;
+  keywords: string[];
   /** Meaningful words the dictionary did not recognize (normalized, max 5, never names). */
   unknown: string[];
   /** Meaningful words in total (recognized + unknown + skipped names). */
@@ -219,6 +224,7 @@ export function parseDescription(description: string): ParsedDescription {
     avoid: [],
     gender: "any",
     age: null,
+    keywords: [],
     unknown: [],
     meaningful: 0,
     fullyRecognized: true,
@@ -256,6 +262,7 @@ export function parseDescription(description: string): ParsedDescription {
         push(result.styles, meaning.styles);
         push(result.recipients, meaning.recipients);
         push(result.occasions, meaning.occasions);
+        push(result.keywords, meaning.keywords);
         if (meaning.gender) genders.add(meaning.gender);
       }
       negate = 0;

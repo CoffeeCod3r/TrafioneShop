@@ -4,7 +4,9 @@ import type { StyleProfile } from "@/lib/analyze/schema";
 import type { FreeSource, ProductRow, ResultPath, ResultRow, SearchStatus } from "@/lib/db";
 import { isAllowedTag } from "@/lib/tags";
 import type { Dedications, WebPick } from "@/lib/paid/schema";
-import type { QuizAnswers } from "@/lib/quiz/schema";
+import { quizAnswersSchema, type QuizAnswers } from "@/lib/quiz/schema";
+import { quizFit } from "@/lib/picks/candidates";
+import { isSafeForChild } from "@/lib/recommend/child-safety";
 import type { GiftPick } from "@/lib/services/ai";
 import { getRepos } from "@/lib/services/db";
 
@@ -170,13 +172,16 @@ export function isDisplayable(product: Pick<ProductRow, "in_stock" | "price_pln"
  */
 async function findReplacement(
   original: ProductRow,
-  context: { budget: number | null; tags: string[]; avoid: string[]; excludeIds: string[]; recipient?: string },
+  context: { budget: number | null; tags: string[]; avoid: string[]; excludeIds: string[]; recipient?: string | readonly string[]; childAge?: number | null },
 ): Promise<ProductRow | null> {
   const repos = getRepos();
   const maxPrice = context.budget ?? Math.max(original.price_pln * 1.5, original.price_pln + 50);
   const score = (product: ProductRow) => product.tags.filter((tag) => context.tags.includes(tag)).length;
   const best = (candidates: ProductRow[]) =>
-    candidates.filter((product) => isDisplayable(product, context.budget)).sort((a, b) => score(b) - score(a) || b.price_pln - a.price_pln)[0] ?? null;
+    candidates
+      .filter((product) => isDisplayable(product, context.budget))
+      .filter((product) => context.childAge == null || isSafeForChild(product, context.childAge, { requireEvidence: true }))
+      .sort((a, b) => score(b) - score(a) || b.price_pln - a.price_pln)[0] ?? null;
 
   if (original.category) {
     const sameCategory = best(
@@ -220,6 +225,9 @@ export async function getResultView(id: string): Promise<ResultView | null> {
     .filter((product): product is ProductRow => Boolean(product));
 
   const usedIds = new Set(picked.map((product) => product.id));
+  // A replacement follows the same recipient and child-safety rules as the picks.
+  const answers = quizAnswersSchema.safeParse(result.answers);
+  const fit = answers.success ? quizFit(answers.data) : null;
   const products: ResultProduct[] = [];
   for (const product of picked) {
     const reason = reasons[product.id] ?? "";
@@ -233,7 +241,8 @@ export async function getResultView(id: string): Promise<ResultView | null> {
       tags: result.tags,
       avoid: result.avoid,
       excludeIds: [...usedIds],
-      recipient: result.recipient ?? undefined,
+      recipient: fit?.recipient,
+      childAge: fit?.childAge,
     });
     if (replacement) {
       usedIds.add(replacement.id);

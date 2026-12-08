@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 import { describeError, logEvent } from "@/lib/log";
 import { CARD_HEIGHT, CARD_WIDTH } from "@/lib/og/card";
 import { loadImageDataUri } from "@/lib/og/load-image";
-import { RECIPIENT_OPTIONS } from "@/lib/quiz/schema";
+import { recipientLabel } from "@/lib/quiz/family";
 import { getResultView } from "@/lib/results";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,8 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!view) return new Response("Not found", { status: 404 });
 
     const { result } = view;
-    const recipient =
-      RECIPIENT_OPTIONS.find((option) => option.value === result.recipient)?.label ?? "bliskiej osoby";
+    const recipient = recipientLabel(result.recipient);
     const siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? request.url).host;
     const products = await Promise.all(
       view.products

@@ -30,11 +30,11 @@ const PERSONAS: Persona[] = [
   { name: "Fanka anime, 17 lat", answers: { recipient: "friend", budget: 100, occasion: "birthday", interests: ["anime", "komiksy", "muzyka"], lifestyle: "artist", giftType: "thing", description: "fanka anime, 17 lat" } },
   { name: "Dziadek wędkarz", answers: { recipient: "grandparent", budget: 100, occasion: "christmas", interests: ["wędkarstwo", "ogród", "kawa"], lifestyle: "homebody", giftType: "practical", description: "dziadek wędkarz, 70 lat" } },
   { name: "Siostra kocha rośliny", answers: { recipient: "friend", budget: 100, occasion: "birthday", interests: ["rośliny", "dekoracje", "świece"], lifestyle: "homebody", giftType: "thing", description: "siostra kocha rośliny" } },
-  { name: "Chłopak gracz PC", answers: { recipient: "boyfriend", budget: 200, occasion: "birthday", interests: ["gry", "technologia", "gadżety"], lifestyle: "gamer", giftType: "funny", description: "gracz PC" } },
+  { name: "Chłopak gracz PC", answers: { recipient: "partner", gender: "m", budget: 200, occasion: "birthday", interests: ["gry", "technologia", "gadżety"], lifestyle: "gamer", giftType: "funny", description: "gracz PC" } },
   { name: "Mama, nic nie lubi", answers: { recipient: "mom", budget: 100, occasion: "christmas", interests: ["dom", "relaks", "kawa"], lifestyle: "homebody", giftType: "practical", description: "nic nie lubi" } },
   { name: "Tata, motoryzacja i majsterkowanie", answers: { recipient: "dad", budget: 200, occasion: "christmas", interests: ["motoryzacja", "majsterkowanie", "narzędzia"], lifestyle: "workaholic", giftType: "practical" } },
-  { name: "Szefowa, kawa i biuro", answers: { recipient: "boss", budget: 50, occasion: "christmas", interests: ["kawa", "biuro", "planowanie"], lifestyle: "workaholic", giftType: "practical" } },
-  { name: "Dziewczyna, uroda i podróże", answers: { recipient: "girlfriend", budget: 200, occasion: "anniversary" as never, interests: ["uroda", "perfumy", "podróże"], lifestyle: "traveler", giftType: "thing", description: "lubi podróże i dbać o siebie" }, storedTags: ["moda"] },
+  { name: "Szefowa, kawa i biuro", answers: { recipient: "other", budget: 50, occasion: "christmas", interests: ["kawa", "biuro", "planowanie"], lifestyle: "workaholic", giftType: "practical" } },
+  { name: "Dziewczyna, uroda i podróże", answers: { recipient: "partner", gender: "f", budget: 200, occasion: "anniversary" as never, interests: ["uroda", "perfumy", "podróże"], lifestyle: "traveler", giftType: "thing", description: "lubi podróże i dbać o siebie" }, storedTags: ["moda"] },
 ];
 
 const repos = getRepos();

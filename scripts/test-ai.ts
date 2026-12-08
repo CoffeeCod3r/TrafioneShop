@@ -169,6 +169,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 type Answers = {
   recipient: string;
+  gender?: "f" | "m";
   budget: number;
   occasion: string;
   interests: string[];
@@ -190,7 +191,7 @@ const PERSONAS: Persona[] = [
   {
     id: "P2",
     name: "dziewczyna, fanka anime, do 200 zł",
-    answers: { recipient: "girlfriend", budget: 200, occasion: "birthday", interests: ["anime", "komiksy", "rysowanie"], lifestyle: "artist", giftType: "thing", description: "ogląda anime i czyta mangi" },
+    answers: { recipient: "partner", gender: "f", budget: 200, occasion: "birthday", interests: ["anime", "komiksy", "rysowanie"], lifestyle: "artist", giftType: "thing", description: "ogląda anime i czyta mangi" },
     fitTags: ["anime", "komiksy", "rysowanie", "kreatywność"],
     fitWords: ["anime", "mang", "figur", "plakat", "szkicown", "marker", "japon"],
   },
@@ -218,7 +219,7 @@ const PERSONAS: Persona[] = [
   {
     id: "P6",
     name: "szef do 200 zł",
-    answers: { recipient: "boss", budget: 200, occasion: "christmas", interests: ["kawa", "książki", "zegarki"], lifestyle: "workaholic", giftType: "thing", description: "elegancki, dużo pracuje, pije dużo kawy" },
+    answers: { recipient: "other", budget: 200, occasion: "christmas", interests: ["kawa", "książki", "zegarki"], lifestyle: "workaholic", giftType: "thing", description: "elegancki, dużo pracuje, pije dużo kawy" },
     fitTags: ["kawa", "książki", "zegarki", "torby"],
     fitWords: ["kaw", "książk", "zegar", "notes", "pióro", "kubek", "termos"],
   },
@@ -232,7 +233,7 @@ const PERSONAS: Persona[] = [
   {
     id: "P8",
     name: "prezent last minute do 100 zł",
-    answers: { recipient: "boyfriend", budget: 100, occasion: "other", interests: ["sport", "muzyka", "gadżety"], lifestyle: "athlete", giftType: "thing", description: "potrzebuję czegoś na jutro, dostawa szybko" },
+    answers: { recipient: "partner", gender: "m", budget: 100, occasion: "other", interests: ["sport", "muzyka", "gadżety"], lifestyle: "athlete", giftType: "thing", description: "potrzebuję czegoś na jutro, dostawa szybko" },
     fitTags: ["sport", "muzyka", "gadżety", "fitness", "bieganie"],
     fitWords: ["sport", "słuchawk", "bidon", "opask", "fitness", "głośnik", "biega"],
   },

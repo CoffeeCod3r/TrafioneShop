@@ -9,6 +9,7 @@ import { describeError, logEvent } from "@/lib/log";
 import { parseExperimentLabel } from "@/lib/experiments";
 import { getSourceMode } from "@/lib/mode";
 import { quizFit, selectCandidates } from "@/lib/picks/candidates";
+import { isMinorRecipient, productRecipients } from "@/lib/quiz/family";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { getClientIp, hashIp, readJsonBody, RequestBodyError } from "@/lib/request";
 import { copyRememberedResult, createResult, profileOf } from "@/lib/results";
@@ -136,7 +137,9 @@ export async function POST(request: Request) {
 
     // 4. Free result source. SOURCE_MODE=web: the AI searches the shops in the background (Edge Function);
     //    result memory (same quiz within 24 h), the daily budget and the device limit send the visitor to the catalog.
-    const { answers, photo, source } = parsed.data;
+    const { answers, source } = parsed.data;
+    // A child's or teenager's photo is never analyzed (the quiz does not ask for one; this guards other clients).
+    const photo = isMinorRecipient(answers.recipient) ? null : parsed.data.photo;
     const webMode = getSourceMode() === "web";
     const ai = getAi();
     const device = readDeviceId(request);
@@ -159,8 +162,10 @@ export async function POST(request: Request) {
     // 4b. Warm path: a quiz without photo, description and "what they already have" whose recipient, budget and one
     //     interest match a warmed-up combination (npm run catalog:warmup, refreshed nightly) gets its ready top 5 of
     //     checked pool products at once, without any AI call (not even the style profile).
-    if (!photo && !answers.description?.trim() && !answers.ownedItems?.trim()) {
-      const warm = await runStep("memory", () => getRepos().catalog.findWarmResult(answers.recipient, answers.budget, answers.interests));
+    const productCodes = productRecipients(answers.recipient, answers.gender);
+    // Warm-up combinations exist for single adult product codes only.
+    if (!photo && !isMinorRecipient(answers.recipient) && productCodes.length === 1 && !answers.description?.trim() && !answers.ownedItems?.trim()) {
+      const warm = await runStep("memory", () => getRepos().catalog.findWarmResult(productCodes[0], answers.budget, answers.interests));
       if (warm && warm.product_ids.length >= 5) {
         const profile = { styleProfile: warm.summary ?? "", tags: answers.interests, avoid: [] };
         const picks = warm.product_ids.map((productId) => ({ productId, reason: warm.reasons[productId] ?? "" }));

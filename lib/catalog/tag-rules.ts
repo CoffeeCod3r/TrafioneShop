@@ -8,6 +8,7 @@
  * in the report. Shared with Node scripts: relative imports with `.ts` extensions only.
  */
 import type { RuleTagPatch, RuleTagSource } from "../services/db.ts";
+import { parseAgeMarks } from "../recommend/age.ts";
 import { parseDescription } from "../recommend/keywords.ts";
 import { ruleTags } from "../recommend/rules.ts";
 import { mergeRecTags, type RecTags } from "../recommend/taxonomy.ts";
@@ -50,20 +51,15 @@ const RECIPIENT_PHRASES: { pattern: RegExp; recipient: "dad" | "mom" | "girlfrie
 
 export type TagResult = { patch: RuleTagPatch; interests: string[]; unassignedCategory: string | null };
 
-/** Age range from phrases; null = unknown. */
-function ageFrom(text: string, kids: boolean): { min: number | null; max: number | null } {
-  let min: number | null = null;
-  let max: number | null = kids ? 12 : null;
-  const plus = /(?:^|[^0-9])(\d{1,2})\s*\+/.exec(text) ?? /od\s+(\d{1,2})\s*lat/.exec(text);
-  if (plus) {
-    const years = Number.parseInt(plus[1], 10);
-    // "3+" on a toy: from 3 years. "18+" is not a gift for a child, so it sets no upper age.
-    if (years >= 1 && years <= 17) {
-      min = years;
-      max ??= years <= 10 ? 12 : null;
-    }
-  }
-  if (/dla (?:dzieci|dziecka|niemowlat|maluchow|przedszkolak)|dzieciec|niemowlec|przedszkoln/.test(text)) max = 12;
+/** Age range from the name and the category ("3+", "od 6 lat", "6-8 lat", "PEGI 12", "dla niemowląt"); null = unknown. */
+function ageFrom(source: string, text: string, kids: boolean): { min: number | null; max: number | null } {
+  const marks = parseAgeMarks(source);
+  let min = marks.min;
+  let max: number | null = marks.max ?? (kids ? 12 : null);
+  // "3+" on a toy: from 3 years, for children. "12+" and more says nothing about an upper age.
+  if (min !== null && min <= 10) max ??= 12;
+  if (/dla (?:dzieci|dziecka|maluchow|przedszkolak)|dzieciec|przedszkoln/.test(text)) max = marks.max ?? 12;
+  if (marks.infant) max = marks.max ?? 3;
   if (/dla nastolatk|mlodziezow/.test(text)) {
     min = Math.max(min ?? 0, 13);
     max = 19;
@@ -90,7 +86,7 @@ export function tagCrawledProduct(product: RuleTagSource, nowIso: string): TagRe
     ]),
   ];
   const kids = fromCategory.kids || /dla (?:dzieci|dziecka|niemowlat|maluchow)|dzieciec|niemowlec/.test(text);
-  const age = ageFrom(text, kids);
+  const age = ageFrom(`${product.name} | ${path ?? ""}`, text, kids);
 
   const rules = ruleTags({
     name: product.name,

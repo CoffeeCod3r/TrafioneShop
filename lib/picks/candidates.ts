@@ -1,4 +1,6 @@
 import type { ProductRow } from "../db.ts";
+import { ageOfGroup, isMinorRecipient, productRecipients } from "../quiz/family.ts";
+import { isSafeForChild } from "../recommend/child-safety.ts";
 import { getRepos } from "../services/db.ts";
 import type { AllowedTag } from "../tags.ts";
 
@@ -25,11 +27,16 @@ export type Candidate = Pick<
 export type CandidateRow = Omit<Candidate, "sharedTags"> & Pick<ProductRow, "gift_types" | "lifestyles">;
 
 /** Quiz answers beyond the interests that the catalog is matched on (codes from lib/quiz/schema.ts). */
-export type QuizFit = { recipient?: string; lifestyle?: string; giftType?: string };
+export type QuizFit = { recipient?: string | readonly string[]; lifestyle?: string; giftType?: string; childAge?: number | null };
 
 /** The quiz fit from saved or submitted answers. */
-export function quizFit(answers: { recipient: string; lifestyle: string; giftType: string }): QuizFit {
-  return { recipient: answers.recipient, lifestyle: answers.lifestyle, giftType: answers.giftType };
+export function quizFit(answers: { recipient: string; lifestyle?: string; giftType?: string; gender?: "f" | "m"; ageGroup?: string }): QuizFit {
+  return {
+    recipient: productRecipients(answers.recipient, answers.gender),
+    lifestyle: answers.lifestyle,
+    giftType: answers.giftType,
+    childAge: isMinorRecipient(answers.recipient) ? ageOfGroup(answers.ageGroup) : null,
+  };
 }
 
 /** 1 point each when the product is tagged with the chosen lifestyle or gift type. */
@@ -106,7 +113,9 @@ export async function selectCandidates(options: {
       freshWithinDays: poolStrict() ? POOL_FRESH_DAYS : undefined,
       limit: FETCH_LIMIT,
     });
-    return rows.map((row) => ({
+    const childAge = fit.childAge ?? null;
+    const safe = childAge === null ? rows : rows.filter((row) => isSafeForChild(row, childAge, { requireEvidence: true }));
+    return safe.map((row) => ({
       id: row.id,
       name: row.name,
       description: row.description,

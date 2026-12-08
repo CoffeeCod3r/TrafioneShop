@@ -6,6 +6,7 @@ import { webPickSchema, MIN_VERIFIED_WEB_PICKS, dedicationsSchema, type Dedicati
 import { band, BAND_WIDE, pickDiverse, poolRanking, rankPool, reasonFor, wantedFromQuiz, type Scored, type Wanted } from "@/lib/recommend/score";
 import { quizAnswersSchema, type QuizAnswers } from "@/lib/quiz/schema";
 import { FALLBACK_DEDICATIONS, isSameProduct, normalizeUrl, type SearchJob } from "@/lib/search/core";
+import { dedicationTemplates } from "@/lib/search/dedication-templates";
 import { getAi } from "@/lib/services/ai";
 import { getRepos } from "@/lib/services/db";
 import { isAllowedTag, type AllowedTag } from "@/lib/tags";
@@ -103,7 +104,7 @@ async function dedicationsFor(
     return output.dedications;
   } catch (error) {
     logEvent("paid.topup_dedications_failed", describeError(error));
-    return FALLBACK_DEDICATIONS;
+    return answers.ageGroup ? dedicationTemplates(answers) : FALLBACK_DEDICATIONS;
   }
 }
 

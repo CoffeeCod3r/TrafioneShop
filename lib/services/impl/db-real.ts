@@ -39,6 +39,7 @@ async function queryPool({ minPrice, maxPrice, networkDomains, limit, tags, reci
           occasions: [...ranking.occasions],
           gender: ranking.gender,
           age: ranking.age,
+          child_age: ranking.childAge ?? null,
           lifestyle: ranking.lifestyle,
           gift_type: ranking.giftType,
           exclude_ids: [...(ranking.excludeIds ?? [])],
@@ -191,7 +192,7 @@ export function createRealRepos(): Repos {
       async listForCoverage() {
         const rows = await fetchAll(
           (from, to) =>
-            db().from("products").select("id, price_pln, tags, recipients, merchant, status, network, category, last_check_at, shop_domain").neq("network", "demo").order("id").range(from, to),
+            db().from("products").select("id, name, price_pln, tags, recipients, merchant, status, network, category, last_check_at, shop_domain, age_min, age_max").neq("network", "demo").order("id").range(from, to),
           "Loading products for coverage",
         );
         return rows.map((row) => ({ ...row, price_pln: Number(row.price_pln) })) as never;
@@ -481,7 +482,7 @@ export function createRealRepos(): Repos {
           .lte("price_pln", maxPrice);
         if (anyOfTags && anyOfTags.length > 0) query = query.overlaps("tags", [...anyOfTags]);
         if (noneOfTags && noneOfTags.length > 0) query = query.not("tags", "ov", pgArray(noneOfTags));
-        if (recipient) query = query.or(`recipients.eq.{},recipients.cs.{${recipient}}`);
+        if (recipient?.length) query = query.or(["recipients.eq.{}", ...[recipient].flat().map((code) => `recipients.cs.{${code}}`)].join(","));
         if (category) query = query.eq("category", category);
         if (freshWithinDays !== undefined) {
           // Ceneo checks stay valid for 21 days (FRESH_DAYS_BY_NETWORK), everything else for freshWithinDays.
