@@ -53,7 +53,7 @@ function row(partial: Partial<Row> & { interests?: string[]; styles?: string[] }
 }
 
 const answers: QuizAnswers = {
-  recipient: "girlfriend",
+  recipient: "partner", gender: "f",
   budget: 100,
   occasion: "christmas",
   interests: ["koty", "książki", "kawa"],
@@ -225,7 +225,7 @@ check(many.unknown.length === 5, "max 5 nieznanych słów na opis");
   check(choosePath({ photo: false, parsed: alt, mode: "always" }) === "ai_pick", "DESCRIPTION_AI_MODE=always -> ai_pick");
   check(choosePath({ photo: true, parsed: null, mode: "smart" }) === "ai_pick", "ścieżka: zdjęcie -> ai_pick");
 }
-const merged = score.applyDescription(score.wantedFromQuiz({ ...answers, recipient: "friend" }), brother);
+const merged = score.applyDescription(score.wantedFromQuiz({ ...answers, recipient: "friend", gender: undefined }), brother);
 check(merged.gender === "m" && merged.age === 15 && merged.interests.includes("gry"), "opis uzupełnia płeć, wiek i zainteresowania (x3)");
 check(score.applyDescription(wanted, parseDescription("brat")).gender === "f", "płeć z quizu (dziewczyna) ma pierwszeństwo przed opisem");
 

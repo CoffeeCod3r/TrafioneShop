@@ -7,7 +7,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 import type { UsageEntry } from "../search/core.ts";
-import { BUDGET_OPTIONS, GIFT_TYPE_OPTIONS, LIFESTYLE_OPTIONS, OCCASION_OPTIONS, RECIPIENT_OPTIONS, sanitizeDescription, type QuizAnswers } from "../quiz/schema.ts";
+import { AGE_GROUPS, BUDGET_OPTIONS, GIFT_TYPE_OPTIONS, LIFESTYLE_OPTIONS, OCCASION_OPTIONS, RECIPIENT_OPTIONS, sanitizeDescription, type QuizAnswers } from "../quiz/schema.ts";
 
 export const FREE_PICK_MAX_TOKENS = 600;
 export const FREE_PICK_TIMEOUT_MS = 12_000;
@@ -91,8 +91,9 @@ export function formatQuizLine(answers: QuizAnswers): string {
     `budżet: ${label(BUDGET_OPTIONS, answers.budget)}`,
     `okazja: ${label(OCCASION_OPTIONS, answers.occasion)}`,
     `zainteresowania: ${answers.interests.join(", ")}`,
-    `styl życia: ${label(LIFESTYLE_OPTIONS, answers.lifestyle)}`,
-    `typ: ${label(GIFT_TYPE_OPTIONS, answers.giftType)}`,
+    answers.ageGroup ? `wiek dziecka: ${label(AGE_GROUPS, answers.ageGroup)}` : null,
+    answers.lifestyle ? `styl życia: ${label(LIFESTYLE_OPTIONS, answers.lifestyle)}` : null,
+    answers.giftType ? `typ: ${label(GIFT_TYPE_OPTIONS, answers.giftType)}` : null,
     owned ? `ma już: ${owned}` : null,
   ]
     .filter(Boolean)

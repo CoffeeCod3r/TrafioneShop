@@ -12,6 +12,7 @@ import type { ProductRow, WarmResultRow } from "../db.ts";
 import { MIN_PRICE_SHARE, rankCandidates, type Candidate, type CandidateRow } from "../picks/candidates.ts";
 import type { Repos } from "../services/db.ts";
 import type { AllowedTag } from "../tags.ts";
+import { isMinorRecipient, productRecipients } from "../quiz/family.ts";
 import { comboKey, type WarmupCombo } from "./warmup-combos.ts";
 
 export const HEALTHY_MIN_CANDIDATES = 15;
@@ -127,9 +128,12 @@ export async function warmupCombos(repos: Repos, starter: WarmupCombo[], max = 4
   // Every interest of a quiz counts as one combination (recipient + budget + that interest).
   const counts = new Map<string, { combo: WarmupCombo; count: number }>();
   for (const row of recent) {
-    if (!row.recipient || !row.budget_pln) continue;
+    // results.recipient is the quiz code; combinations use single adult product codes.
+    if (!row.recipient || !row.budget_pln || isMinorRecipient(row.recipient)) continue;
+    const codes = productRecipients(row.recipient);
+    if (codes.length !== 1) continue;
     for (const interest of row.interests ?? []) {
-      const combo = { recipient: row.recipient, budget: row.budget_pln, interest } as WarmupCombo;
+      const combo = { recipient: codes[0], budget: row.budget_pln, interest } as WarmupCombo;
       const key = comboKey(combo);
       counts.set(key, { combo, count: (counts.get(key)?.count ?? 0) + 1 });
     }

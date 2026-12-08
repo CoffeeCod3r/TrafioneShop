@@ -206,7 +206,7 @@ export function createDemoRepos(): Repos {
       listForCoverage: () =>
         read((data) =>
           data.products.filter((p) => p.network !== "demo").map((p) => ({
-            id: p.id, price_pln: p.price_pln, tags: p.tags, recipients: p.recipients ?? [], merchant: p.merchant, status: p.status, network: p.network,
+            id: p.id, name: p.name, age_min: p.age_min ?? null, age_max: p.age_max ?? null, price_pln: p.price_pln, tags: p.tags, recipients: p.recipients ?? [], merchant: p.merchant, status: p.status, network: p.network,
             category: p.category, last_check_at: p.last_check_at, shop_domain: p.shop_domain ?? null,
           })) as never,
         ),
@@ -474,7 +474,7 @@ export function createDemoRepos(): Repos {
                 p.price_pln <= maxPrice &&
                 (!anyOfTags?.length || p.tags.some((tag) => anyOfTags.includes(tag))) &&
                 !(noneOfTags?.length && p.tags.some((tag) => noneOfTags.includes(tag))) &&
-                (!recipient || !p.recipients?.length || p.recipients.includes(recipient)) &&
+                (!recipient?.length || !p.recipients?.length || [recipient].flat().some((code) => p.recipients!.includes(code))) &&
                 (!category || p.category === category) &&
                 (freshWithinDays === undefined ||
                   (p.status === "active" &&

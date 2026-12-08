@@ -10,6 +10,7 @@ import { BestMatch } from "@/components/results/best-match";
 import { FreeSearchProgress } from "@/components/results/free-search-progress";
 import { PackInfo } from "@/components/results/pack-info";
 import { PaidSearchSection } from "@/components/results/paid-search-section";
+import { SaveGifts } from "@/components/results/save-gifts";
 import { fromResultProduct } from "@/components/products/adapters";
 import { ProductCard } from "@/components/products/product-card";
 import { ShareButton } from "@/components/results/share-button";
@@ -195,6 +196,7 @@ async function ResultContent({ params, searchParams }: PageProps) {
       )}
 
       <div className="flex flex-col gap-3">
+        {(products.length > 0 || result.paid_status === "ready") && <SaveGifts resultId={result.id} demo={isMockMode()} />}
         <ShareButton resultId={result.id} refCode={result.ref_code} />
         <SubscribeForm demo={isMockMode()} />
         <Button asChild variant="ghost" size="lg">

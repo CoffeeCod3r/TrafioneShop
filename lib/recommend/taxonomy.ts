@@ -223,6 +223,7 @@ export const INTEREST_PHRASES: Partial<Record<Interest, string>> = {
   biuro: "dużo pracuje",
   planowanie: "lubi mieć wszystko zaplanowane",
   eko: "dba o planetę",
+  zabawki: "lubi się bawić",
   humor: "ma poczucie humoru",
 };
 

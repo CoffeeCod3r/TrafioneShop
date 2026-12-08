@@ -245,7 +245,7 @@ export function paidPoolQuery(wanted: Wanted, budget: number, freshWithinDays: n
     networkDomains: affiliateNetworkDomains(),
     limit: POOL_LIMIT,
     tags: [...wanted.interests, ...wanted.lifestyleInterests, ...wanted.related],
-    recipient: wanted.recipients[0],
+    recipient: wanted.quizRecipient ?? wanted.recipients[0],
     freshWithinDays,
     ranking: poolRanking(wanted),
   };

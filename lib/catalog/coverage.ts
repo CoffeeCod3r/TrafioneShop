@@ -5,6 +5,8 @@
  * Pure functions: the products come from CrawlRepo.listForCoverage(). Shared with Node scripts (relative imports).
  */
 import { freshDaysFor } from "../catalog-build/coverage.ts";
+import { AGE_GROUPS } from "../quiz/family.ts";
+import { isSafeForChild } from "../recommend/child-safety.ts";
 import type { CoverageProductRow } from "../services/db.ts";
 
 export const COVERAGE_MIN_SHOPS = 3;
@@ -79,6 +81,42 @@ export function computeCoverageMatrix(products: readonly CoverageProductRow[], i
     perInterest,
     uncoveredInterests: perInterest.filter((row) => !row.enoughShops).map((row) => row.interest),
   };
+}
+
+export type ChildCoverageCell = { ageGroup: string; band: string; products: number; shops: number; healthy: boolean };
+
+/** Gifts for children: age group x budget band, counting only products the child safety filter would let through. */
+export function computeChildCoverage(products: readonly CoverageProductRow[], nowMs: number): ChildCoverageCell[] {
+  const active = freshActive(products, nowMs);
+  return AGE_GROUPS.filter((group) => group.recipient === "child").flatMap((group) => {
+    const safe = active.filter((product) => isSafeForChild(product, group.age, { requireEvidence: true }));
+    return COVERAGE_BANDS.map((band) => {
+      const inBand = safe.filter((product) => product.price_pln > band.min && product.price_pln <= band.max);
+      return {
+        ageGroup: group.value,
+        band: band.band,
+        products: inBand.length,
+        shops: new Set(inBand.map((product) => product.shop_domain ?? product.merchant)).size,
+        healthy: inBand.length >= COVERAGE_MIN_CELL,
+      };
+    });
+  });
+}
+
+export function formatChildCoverage(
+  cells: readonly ChildCoverageCell[],
+  candidates: readonly { domain: string; name: string; note: string }[],
+  knownDomains: ReadonlySet<string>,
+): string {
+  const lines = [`Dzieci: wiek × budżet (cel ≥ ${COVERAGE_MIN_CELL} bezpiecznych produktów w komórce)`, "", "Wiek | budżet | produkty | sklepy"];
+  for (const cell of cells) lines.push(`${cell.healthy ? "✅" : "❌"} ${cell.ageGroup} | ${cell.band} | ${cell.products} | ${cell.shops}`);
+  if (cells.some((cell) => !cell.healthy)) {
+    lines.push("", "Sklepy do rozważenia dla słabych komórek (nic nie dopisano samo, przed dodaniem sprawdź je przez shops:probe):");
+    for (const shop of candidates) {
+      lines.push(`- ${shop.domain} (${shop.name}): ${shop.note}${knownDomains.has(shop.domain) ? " [jest już na liście sklepów]" : ""}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 export type ShopProposal = { interest: string; domain: string; name: string };

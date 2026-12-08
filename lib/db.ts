@@ -309,6 +309,8 @@ export type SubscriberRow = {
   consent_at: string;
   confirmed_at: string | null;
   occasions: string[];
+  /** Where the consent was given (e.g. "results_email"); null for sign-ups from the form. */
+  source?: string | null;
 };
 
 export type RateLimitRow = {

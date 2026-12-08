@@ -24,13 +24,15 @@ export const occasionsSchema = z
   .max(SUBSCRIBE_OCCASIONS.length)
   .transform((items) => [...new Set(items)]);
 
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, "Adres e-mail jest za długi.")
+  .pipe(z.email({ error: () => "Podaj poprawny adres e-mail." }));
+
 export const subscribeRequestSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(254, "Adres e-mail jest za długi.")
-    .pipe(z.email({ error: () => "Podaj poprawny adres e-mail." })),
+  email: emailSchema,
   occasions: occasionsSchema,
   consent: z.literal(true, { error: () => "Zaznacz zgodę, aby się zapisać." }),
   /** Cloudflare Turnstile token (demo mode: any value). */

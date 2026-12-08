@@ -12,6 +12,7 @@
  * 4. tagProducts: Claude (no tools) fills tags / recipients / gift types / lifestyles of untagged products.
  * The commission is never part of any prompt or ordering. Every call has max_tokens; usage is returned for ai_usage.
  */
+import { productRecipients } from "../quiz/family.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
@@ -96,8 +97,11 @@ export function chooseCells(
   for (const row of demand) {
     const band = bandOfBudget(row.budget_pln);
     if (!row.recipient || !band) continue;
-    const key = `${row.recipient}|${band}`;
-    asked.set(key, (asked.get(key) ?? 0) + 1);
+    // results.recipient is the quiz code; the pool cells use product codes.
+    for (const code of productRecipients(row.recipient)) {
+      const key = `${code}|${band}`;
+      asked.set(key, (asked.get(key) ?? 0) + 1);
+    }
   }
   return coverage
     .filter((row) => !row.healthy && !SKIPPED_CATEGORIES.has(row.category))

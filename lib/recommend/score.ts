@@ -3,7 +3,7 @@
  *
  * Hard filters: never above the budget ("do 50 zł" = at most 50.00 zł), in stock, shop allowed (allowed_shops or
  * affiliate network, the /go rule), link verified, age and gender compatible ('any' always is), no children's items
- * for adults, no avoided interests.
+ * for adults, no avoided interests; for children and teenagers the safety filter of child-safety.ts.
  * Score: interests x3 (quiz and description), recipients x2, styles x2, occasions x1, lifestyle/gift-type fit +1,
  * a bonus for a price near the middle of the budget, owned items -4, and a small jitter seeded with the result id
  * (a new search shows other picks; the same result link always shows the same ones, since it is stored).
@@ -25,9 +25,11 @@
  */
 import type { RecommendPoolRow } from "../db.ts";
 import { affiliateNetworkDomains } from "../outbound.ts";
+import { ageOfGroup, isMinorRecipient, productRecipients, topicsByValue } from "../quiz/family.ts";
 import type { QuizAnswers } from "../quiz/schema.ts";
 import { getRepos } from "../services/db.ts";
 import { normalizeForMatching } from "../tags.ts";
+import { isSafeForChild } from "./child-safety.ts";
 import type { ParsedDescription } from "./keywords.ts";
 import { ruleTags } from "./rules.ts";
 import {
@@ -50,7 +52,7 @@ export const AI_CANDIDATES = 25;
 export const BUDGET_FLOOR_SHARE = 0.4;
 export const BAND_STRICT = 0.15;
 export const BAND_WIDE = 0.3;
-export const WEIGHTS = { interest: 3, lifestyle: 1, related: 1, niche: 1.5, recipient: 2, style: 2, occasion: 1, fit: 1, priceMax: 1.5, owned: -4, jitterMax: 0.75 };
+export const WEIGHTS = { interest: 3, lifestyle: 1, related: 1, niche: 1.5, recipient: 2, style: 2, occasion: 1, keyword: 3, fit: 1, priceMax: 1.5, owned: -4, jitterMax: 0.75 };
 const POOL_LIMIT = 3000;
 
 /**
@@ -107,8 +109,14 @@ export type Wanted = {
   occasions: Occasion[];
   avoid: Interest[];
   gender: Gender;
-  /** Age from the description, when it names one. */
+  /** Age of the child from the quiz, else the age the description names. */
   age: number | null;
+  /** Set for a gift for someone under 18: the hard safety filter applies (child-safety.ts). */
+  childAge?: number | null;
+  /** The recipient tapped in the quiz (recipients above are the product codes it stands for). */
+  quizRecipient?: string;
+  /** Normalized word stems of narrower wishes ("klocki", "dinozaur"): a name that has one ranks higher. */
+  keywords?: string[];
   lifestyle: string | null;
   giftType: string | null;
   /** Normalized stems of things the person already has: products with them in the name rank lower. */
@@ -124,7 +132,7 @@ const LIFESTYLE_INTERESTS: Record<string, Interest[]> = {
   workaholic: ["biuro"],
 };
 const GIFT_TYPE_STYLES: Record<string, Style[]> = { practical: ["praktyczny"], funny: ["zabawny"] };
-const RECIPIENT_GENDER: Record<string, Gender> = { mom: "f", girlfriend: "f", dad: "m", boyfriend: "m" };
+const RECIPIENT_GENDER: Record<string, Gender> = { mom: "f", dad: "m" };
 const OCCASION_CODES = new Set<string>(["christmas", "st_nicholas", "birthday"]);
 
 /** Words shorter than this are not used to match owned items against product names. */
@@ -144,20 +152,25 @@ export function ownedStems(ownedItems: string | undefined): string[] {
 }
 
 export function wantedFromQuiz(answers: QuizAnswers): Wanted {
-  const lifestyleInterests = (LIFESTYLE_INTERESTS[answers.lifestyle] ?? []).filter((tag) => !answers.interests.includes(tag));
+  const lifestyleInterests = (LIFESTYLE_INTERESTS[answers.lifestyle ?? ""] ?? []).filter((tag) => !answers.interests.includes(tag));
+  const childAge = isMinorRecipient(answers.recipient) ? ageOfGroup(answers.ageGroup) : null;
+  const gender: Gender = answers.gender ?? RECIPIENT_GENDER[answers.recipient] ?? "any";
   return {
     budget: answers.budget,
     interests: [...answers.interests],
     lifestyleInterests,
     related: relatedOf(answers.interests, lifestyleInterests),
-    recipients: [answers.recipient],
-    styles: [...(GIFT_TYPE_STYLES[answers.giftType] ?? [])],
+    recipients: productRecipients(answers.recipient, gender) as Recipient[],
+    quizRecipient: answers.recipient,
+    keywords: topicsByValue(answers.topics).flatMap((topic) => topic.stems ?? []),
+    styles: [...(GIFT_TYPE_STYLES[answers.giftType ?? ""] ?? [])],
     occasions: OCCASION_CODES.has(answers.occasion) ? [answers.occasion as Occasion] : [],
     avoid: [],
-    gender: RECIPIENT_GENDER[answers.recipient] ?? "any",
-    age: null,
-    lifestyle: answers.lifestyle,
-    giftType: answers.giftType,
+    gender,
+    age: childAge,
+    childAge,
+    lifestyle: answers.lifestyle ?? null,
+    giftType: answers.giftType ?? null,
     owned: ownedStems(answers.ownedItems),
   };
 }
@@ -166,18 +179,23 @@ export function wantedFromQuiz(answers: QuizAnswers): Wanted {
 export function applyDescription(wanted: Wanted, parsed: ParsedDescription): Wanted {
   const avoid = [...new Set([...wanted.avoid, ...parsed.avoid])];
   const interests = [...new Set([...wanted.interests, ...parsed.interests])].filter((tag) => !avoid.includes(tag));
+  const minor = isMinorRecipient(wanted.quizRecipient);
+  // "Rodzeństwo", "przyjaciel", "inna osoba" ask no age: a description naming one makes it a gift for a child.
+  const describedChild = !minor && parsed.age !== null && parsed.age < 18 && ["sibling", "friend", "other"].includes(wanted.quizRecipient ?? "");
   return {
     ...wanted,
+    childAge: wanted.childAge ?? (describedChild ? parsed.age : null),
+    keywords: [...new Set([...(wanted.keywords ?? []), ...parsed.keywords])],
     interests,
     lifestyleInterests: wanted.lifestyleInterests.filter((tag) => !interests.includes(tag) && !avoid.includes(tag)),
     related: relatedOf(interests, wanted.lifestyleInterests).filter((tag) => !avoid.includes(tag)),
-    recipients: [...new Set([...wanted.recipients, ...parsed.recipients])],
+    recipients: minor ? wanted.recipients : [...new Set([...wanted.recipients, ...parsed.recipients])],
     styles: [...new Set([...wanted.styles, ...parsed.styles])],
     occasions: [...new Set([...wanted.occasions, ...parsed.occasions])],
     avoid,
     // The quiz's recipient decides the gender when it implies one; the description only fills it in.
     gender: wanted.gender !== "any" ? wanted.gender : parsed.gender,
-    age: parsed.age ?? wanted.age,
+    age: wanted.childAge ?? parsed.age ?? wanted.age,
   };
 }
 
@@ -189,7 +207,7 @@ export type Scored = {
   row: RecommendPoolRow;
   tags: RecTags;
   score: number;
-  matched: { interests: Interest[]; styles: Style[]; recipient: boolean; occasions: Occasion[]; related: Interest[] };
+  matched: { interests: Interest[]; styles: Style[]; recipient: boolean; occasions: Occasion[]; related: Interest[]; keyword?: boolean };
   /** Which fallback level admitted it (1 = strict band with all conditions). */
   level: number;
 };
@@ -233,8 +251,10 @@ export function tagsOf(row: RecommendPoolRow): RecTags {
   return { ...base, interests, recipients };
 }
 
-/** Age, gender and children's-item filters. */
+/** Age, gender, children's-item and child-safety filters. */
 export function passesPersonFilters(row: RecommendPoolRow, wanted: Wanted): boolean {
+  const childAge = wanted.childAge ?? null;
+  if (childAge !== null && !isSafeForChild(row, childAge, { requireEvidence: true })) return false;
   const gender = row.gender && isGender(row.gender) ? row.gender : "any";
   if (wanted.gender !== "any" && gender !== "any" && gender !== wanted.gender) return false;
   const age = wanted.age;
@@ -262,6 +282,7 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
   const priceBonus = WEIGHTS.priceMax * Math.max(0, 1 - Math.abs(row.price_pln - mid) / (half * 1.6));
   const name = normalizeForMatching(row.name);
   const owned = wanted.owned.some((stem) => name.includes(stem));
+  const keyword = (wanted.keywords ?? []).some((stem) => name.includes(stem));
   const fit =
     (wanted.lifestyle && row.lifestyles?.includes(wanted.lifestyle) ? WEIGHTS.fit : 0) +
     (wanted.giftType && row.gift_types?.includes(wanted.giftType) ? WEIGHTS.fit : 0);
@@ -273,6 +294,7 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
     // A small niche shop that fits an interest is where a "trafiony" gift usually is.
     (row.shop_tier === "niche" && interests.length > 0 ? WEIGHTS.niche : 0) +
     (recipient ? WEIGHTS.recipient : 0) +
+    (keyword ? WEIGHTS.keyword : 0) +
     styles.length * WEIGHTS.style +
     occasions.length * WEIGHTS.occasion +
     fit +
@@ -280,7 +302,7 @@ export function scoreRow(row: RecommendPoolRow, wanted: Wanted, random: () => nu
     (owned ? WEIGHTS.owned : 0) +
     qualityScore(row) +
     random() * WEIGHTS.jitterMax;
-  return { row, tags, score, matched: { interests, styles, recipient, occasions, related }, level: 0 };
+  return { row, tags, score, matched: { interests, styles, recipient, occasions, related, keyword }, level: 0 };
 }
 
 const inBand = (row: RecommendPoolRow, range: { min: number; max: number }) => row.price_pln >= range.min && row.price_pln <= range.max;
@@ -299,7 +321,7 @@ export function rankPool(rows: RecommendPoolRow[], wanted: Wanted, seed: string)
     .filter((item) => !item.tags.interests.some((tag) => wanted.avoid.includes(tag)));
 
   for (const item of scored) {
-    const interestHits = item.matched.interests.length;
+    const interestHits = item.matched.interests.length + (item.matched.keyword ? 1 : 0);
     const styleOk = wanted.styles.length === 0 || item.matched.styles.length > 0 || interestHits >= 2;
     if (interestHits > 0 && styleOk && inBand(item.row, range)) item.level = 1;
     else if (interestHits > 0 && styleOk && inBand(item.row, wide)) item.level = 2;
@@ -380,6 +402,9 @@ export function enforceDiversity(preferred: Scored[], ranked: Scored[], count = 
 const RECIPIENT_GENITIVE: Record<string, string> = {
   dad: "taty",
   mom: "mamy",
+  partner: "partnera lub partnerki",
+  sibling: "brata lub siostry",
+  other: "bliskiej osoby",
   girlfriend: "dziewczyny",
   boyfriend: "chłopaka",
   friend: "przyjaciela lub przyjaciółki",
@@ -404,7 +429,9 @@ export function reasonFor(item: Scored, wanted: Wanted): string {
     ...item.matched.styles.slice(0, 1).map((style) => STYLE_PHRASES[style]),
   ];
   if (phrases.length > 0) return `Bo ${joinPhrases(phrases)}.`;
-  const who = RECIPIENT_GENITIVE[wanted.recipients[0] ?? ""] ?? "bliskiej osoby";
+  // A partner of a known gender reads better as "dziewczyny" / "chłopaka".
+  const code = wanted.quizRecipient === "partner" && wanted.recipients.length === 1 ? wanted.recipients[0] : (wanted.quizRecipient ?? wanted.recipients[0]);
+  const who = RECIPIENT_GENITIVE[code ?? ""] ?? "bliskiej osoby";
   if (item.level === 4) return "Pomysł blisko Twoich zainteresowań, w Twoim budżecie.";
   if (item.level >= 5 && item.row.clicks_30d > 0) return `Często wybierany prezent, mieści się w Twoim budżecie.`;
   return `Sprawdzony pomysł na prezent dla ${who} w Twoim budżecie.`;
@@ -453,7 +480,8 @@ export function poolRanking(wanted: Wanted, excludeIds: readonly string[] = []) 
     styles: wanted.styles,
     occasions: wanted.occasions,
     gender: wanted.gender,
-    age: wanted.age,
+    age: wanted.childAge ?? wanted.age,
+    childAge: wanted.childAge ?? null,
     lifestyle: wanted.lifestyle ?? null,
     giftType: wanted.giftType ?? null,
     rangeLow: budgetRange(wanted.budget).low,
@@ -472,7 +500,7 @@ export async function recommend(wanted: Wanted, seed: string): Promise<Recommend
   const networkDomains = affiliateNetworkDomains();
   // Products that share a wanted (or related) interest come first in the query, so a large pool never hides them.
   const tags = [...wanted.interests, ...wanted.lifestyleInterests, ...(wanted.related ?? [])];
-  const recipient = wanted.recipients[0];
+  const recipient = wanted.quizRecipient ?? wanted.recipients[0];
   const ranking = poolRanking(wanted);
   let rows = await products.recommendPool({ minPrice: wide.min, maxPrice: wide.max, networkDomains, limit: POOL_LIMIT, tags, recipient, ranking });
   let ranked = preferCatalog(rankPool(rows, wanted, seed));

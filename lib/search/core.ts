@@ -28,7 +28,11 @@ import {
   SAVE_WEB_PICKS_TOOL_NAME,
   WEB_PICK_CATEGORIES,
 } from "../prompts.ts";
+import { childRejection } from "../recommend/child-safety.ts";
+import { ageOfGroup } from "../quiz/family.ts";
+import { dedicationTemplates } from "./dedication-templates.ts";
 import {
+  AGE_GROUPS,
   BUDGET_OPTIONS,
   GIFT_TYPE_OPTIONS,
   LIFESTYLE_OPTIONS,
@@ -127,7 +131,8 @@ export type RejectReason =
   | "over_budget"
   | "same_as_free"
   | "duplicate_name"
-  | `fetch_${string}`;
+  | `fetch_${string}`
+  | "unsafe_for_child";
 
 /** Row written to products for a verified web product (network "direct", commission_rate 0). */
 export type DirectProductRow = {
@@ -272,6 +277,8 @@ export function verifyWebPicks(
     /** Normalized links of the free picks (plain and outbound): a product is the same when its URL matches. */
     freeProductUrls?: ReadonlySet<string>;
     already?: WebPick[];
+    /** Gift for someone under 18: products the safety filter refuses are dropped. */
+    childAge?: number | null;
     /** MOCK_MODE only: accept "/demo-produkt/..." links. */
     allowDemoLinks?: boolean;
     now?: Date;
@@ -331,6 +338,10 @@ export function verifyWebPicks(
     if (!fetched.has(key)) {
       const code = context.failedFetches?.get(key);
       reject(code ? `fetch_${code}` : "not_fetched");
+      continue;
+    }
+    if (context.childAge != null && childRejection({ name: pick.name, category: pick.category }, context.childAge)) {
+      reject("unsafe_for_child");
       continue;
     }
     if (context.budget !== null && pick.price_pln > context.budget) {
@@ -427,10 +438,16 @@ export function formatAnswers(answers: QuizAnswers, hasPhoto: boolean): string {
     `Budżet: ${label(BUDGET_OPTIONS, answers.budget)}`,
     `Okazja: ${label(OCCASION_OPTIONS, answers.occasion)}`,
     `Zainteresowania: ${answers.interests.join(", ")}`,
-    `Styl życia: ${label(LIFESTYLE_OPTIONS, answers.lifestyle)}`,
-    `Typ prezentu: ${label(GIFT_TYPE_OPTIONS, answers.giftType)}`,
+    ...(answers.ageGroup ? [`Wiek dziecka: ${label(AGE_GROUPS, answers.ageGroup)}`] : []),
+    ...(answers.lifestyle ? [`Styl życia: ${label(LIFESTYLE_OPTIONS, answers.lifestyle)}`] : []),
+    ...(answers.giftType ? [`Typ prezentu: ${label(GIFT_TYPE_OPTIONS, answers.giftType)}`] : []),
     `Co już ma: ${owned || "nie podano"}`,
     "</quiz>",
+    ...(answers.ageGroup
+      ? [
+          "Prezent jest dla osoby niepełnoletniej: tylko produkty przeznaczone dla jej wieku (oznaczenie wieku nie wyższe niż dolna granica przedziału). Nigdy alkohol i akcesoria do niego, noże i ostre narzędzia, kosmetyki dla dorosłych, gry 16+/18+; poniżej 9 lat bez elektroniki; 0-2 lata tylko produkty oznaczone dla niemowląt (0+), bez małych elementów.",
+        ]
+      : []),
     // The description is always a separate field in tags, so the model can treat it strictly as data.
     `<opis_od_uzytkownika>${description || "brak"}</opis_od_uzytkownika>`,
     `Zdjęcie: ${hasPhoto ? "dołączone powyżej" : "brak"}.`,
@@ -832,6 +849,7 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
           freeProductNames,
           freeProductUrls,
           already: verified,
+          childAge: ageOfGroup(answers.data.ageGroup),
           allowDemoLinks: deps.allowDemoLinks,
           onReject: (reason) => attemptRejected.push(reason),
           failedFetches: failedFetchMap(output.diagnostics),
@@ -933,7 +951,7 @@ export async function runSearchJob(deps: SearchDeps, job: SearchJob): Promise<Se
 
     if (paid) {
       // Normally written in the save call itself; a separate request only when the model left them out.
-      let finalDedications: Dedications = dedications ?? FALLBACK_DEDICATIONS;
+      let finalDedications: Dedications = dedications ?? (answers.data.ageGroup ? dedicationTemplates(answers.data) : FALLBACK_DEDICATIONS);
       if (!dedications) {
         try {
           const output = await ai.writeDedications(answers.data, profile);

@@ -22,6 +22,9 @@ const collapse = (value: string) => value.toLowerCase().replace(/\s+/g, " ").tri
 export function quizHash(answers: QuizAnswers, photoTags: readonly string[] | null): string {
   const normalized = {
     r: answers.recipient,
+    a: answers.ageGroup ?? null,
+    p: answers.topics ? [...answers.topics].sort() : null,
+    s: answers.gender ?? null,
     b: answers.budget,
     o: answers.occasion,
     i: [...answers.interests].sort(),
@@ -42,6 +45,9 @@ export function quizHash(answers: QuizAnswers, photoTags: readonly string[] | nu
 export function freeAiHash(answers: QuizAnswers): string {
   const normalized = {
     r: answers.recipient,
+    a: answers.ageGroup ?? null,
+    p: answers.topics ? [...answers.topics].sort() : null,
+    s: answers.gender ?? null,
     b: answers.budget,
     o: answers.occasion,
     i: [...answers.interests].sort(),

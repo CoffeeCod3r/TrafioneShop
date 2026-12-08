@@ -50,7 +50,7 @@ const PERSONAS: Persona[] = [
   },
   {
     name: "Dziewczyna 19, alternatywka, kocha koty",
-    answers: { recipient: "girlfriend", budget: 100, occasion: "birthday", interests: ["koty", "muzyka", "moda"], lifestyle: "artist", giftType: "thing", description: "19 lat, alternatywka, kocha koty" },
+    answers: { recipient: "partner", gender: "f", budget: 100, occasion: "birthday", interests: ["koty", "muzyka", "moda"], lifestyle: "artist", giftType: "thing", description: "19 lat, alternatywka, kocha koty" },
   },
   {
     name: "Tata, nic nie lubi",
@@ -66,12 +66,12 @@ const PERSONAS: Persona[] = [
   },
   {
     name: "Ze zdjęciem testowym (pokój: kot, książki, plakat)",
-    answers: { recipient: "girlfriend", budget: 100, occasion: "christmas", interests: ["koty", "książki", "świece"], lifestyle: "homebody", giftType: "thing" },
+    answers: { recipient: "partner", gender: "f", budget: 100, occasion: "christmas", interests: ["koty", "książki", "świece"], lifestyle: "homebody", giftType: "thing" },
     photo: true,
   },
   {
     name: "Szef, sam quiz",
-    answers: { recipient: "boss", budget: 200, occasion: "christmas", interests: ["kawa", "biuro", "planowanie"], lifestyle: "workaholic", giftType: "practical" },
+    answers: { recipient: "other", budget: 200, occasion: "christmas", interests: ["kawa", "biuro", "planowanie"], lifestyle: "workaholic", giftType: "practical" },
   },
   {
     name: "Dziadek, sam quiz",
@@ -79,7 +79,7 @@ const PERSONAS: Persona[] = [
   },
   {
     name: "Chłopak, biega maratony (opis rozpoznany)",
-    answers: { recipient: "boyfriend", budget: 500, occasion: "birthday", interests: ["bieganie", "gadżety", "sport"], lifestyle: "athlete", giftType: "practical", description: "biega maratony i lubi gadżety" },
+    answers: { recipient: "partner", gender: "m", budget: 500, occasion: "birthday", interests: ["bieganie", "gadżety", "sport"], lifestyle: "athlete", giftType: "practical", description: "biega maratony i lubi gadżety" },
   },
   {
     name: "Mama, opis z nieznanymi słowami",

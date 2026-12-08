@@ -2,13 +2,11 @@
 
 import { Info } from "lucide-react";
 
-import {
-  DESCRIPTION_MAX_LENGTH,
-  DESCRIPTION_SUGGESTIONS,
-  sanitizeDescription,
-} from "@/lib/quiz/schema";
+import { DESCRIPTION_MAX_LENGTH, descriptionHints, sanitizeDescription } from "@/lib/quiz/schema";
 
 type DescriptionStepProps = {
+  /** Who the gift is for: children and teenagers get their own examples. */
+  recipient?: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
@@ -22,8 +20,9 @@ function append(current: string, suggestion: string): string {
 }
 
 /** Optional free-text description of the person ("Opisz tę osobę w kilku słowach"). */
-export function DescriptionStep({ value, onChange, error }: DescriptionStepProps) {
+export function DescriptionStep({ recipient, value, onChange, error }: DescriptionStepProps) {
   const length = value.length;
+  const hints = descriptionHints(recipient);
   // Links, e-mail addresses and phone numbers are removed on the server; tell the person up front.
   const willBeCleaned = value.trim() !== "" && sanitizeDescription(value) !== value.replace(/\s+/g, " ").trim();
 
@@ -39,7 +38,7 @@ export function DescriptionStep({ value, onChange, error }: DescriptionStepProps
           maxLength={DESCRIPTION_MAX_LENGTH}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="np. alternatywka, kocha koty, słucha winyli, pije matchę"
+          placeholder={hints.placeholder}
           aria-invalid={Boolean(error)}
           aria-describedby="description-hint description-privacy"
           className="w-full resize-none rounded-xl border-2 bg-card px-4 py-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -52,7 +51,7 @@ export function DescriptionStep({ value, onChange, error }: DescriptionStepProps
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Dotknij, żeby dopisać:</p>
         <div className="flex flex-wrap gap-2">
-          {DESCRIPTION_SUGGESTIONS.map((suggestion) => (
+          {hints.suggestions.map((suggestion) => (
             <button
               key={suggestion}
               type="button"

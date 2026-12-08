@@ -208,7 +208,7 @@ export const GUIDES: Guide[] = [
     related: ["prezent-dla-chlopaka-do-200-zl", "prezenty-przezycia", "prezent-dla-osoby-ktora-ma-wszystko"],
     search: {
       answers: {
-        recipient: "girlfriend",
+        recipient: "partner", gender: "f",
         budget: 200,
         occasion: "other",
         interests: ["pielęgnacja", "biżuteria", "świece"],
@@ -268,7 +268,7 @@ export const GUIDES: Guide[] = [
     related: ["prezent-dla-dziewczyny-do-200-zl", "prezent-dla-gracza", "prezent-dla-taty-do-100-zl"],
     search: {
       answers: {
-        recipient: "boyfriend",
+        recipient: "partner", gender: "m",
         budget: 200,
         occasion: "other",
         interests: ["technologia", "gadżety", "sport"],

@@ -13,6 +13,15 @@ function fail(action: string, error: { code?: string } | null): never {
   throw new Error(`${action} failed (${error?.code ?? "unknown"})`);
 }
 
+/** PostgREST: the column does not exist (yet), here subscribers.source before migration 20261208010000. */
+const UNKNOWN_COLUMN = "PGRST204";
+
+function withoutSource<T extends { source?: string | null }>(row: T): Omit<T, "source"> {
+  const copy = { ...row };
+  delete copy.source;
+  return copy;
+}
+
 /** Postgres array literal. Values are ALLOWED_TAGS; quoting handles Polish characters. */
 function pgArray(values: readonly string[]): string {
   return `{${values.map((value) => `"${value.replace(/["\\]/g, "")}"`).join(",")}}`;
@@ -39,6 +48,7 @@ async function queryPool({ minPrice, maxPrice, networkDomains, limit, tags, reci
           occasions: [...ranking.occasions],
           gender: ranking.gender,
           age: ranking.age,
+          child_age: ranking.childAge ?? null,
           lifestyle: ranking.lifestyle,
           gift_type: ranking.giftType,
           exclude_ids: [...(ranking.excludeIds ?? [])],
@@ -191,7 +201,7 @@ export function createRealRepos(): Repos {
       async listForCoverage() {
         const rows = await fetchAll(
           (from, to) =>
-            db().from("products").select("id, price_pln, tags, recipients, merchant, status, network, category, last_check_at, shop_domain").neq("network", "demo").order("id").range(from, to),
+            db().from("products").select("id, name, price_pln, tags, recipients, merchant, status, network, category, last_check_at, shop_domain, age_min, age_max").neq("network", "demo").order("id").range(from, to),
           "Loading products for coverage",
         );
         return rows.map((row) => ({ ...row, price_pln: Number(row.price_pln) })) as never;
@@ -481,7 +491,7 @@ export function createRealRepos(): Repos {
           .lte("price_pln", maxPrice);
         if (anyOfTags && anyOfTags.length > 0) query = query.overlaps("tags", [...anyOfTags]);
         if (noneOfTags && noneOfTags.length > 0) query = query.not("tags", "ov", pgArray(noneOfTags));
-        if (recipient) query = query.or(`recipients.eq.{},recipients.cs.{${recipient}}`);
+        if (recipient?.length) query = query.or(["recipients.eq.{}", ...[recipient].flat().map((code) => `recipients.cs.{${code}}`)].join(","));
         if (category) query = query.eq("category", category);
         if (freshWithinDays !== undefined) {
           // Ceneo checks stay valid for 21 days (FRESH_DAYS_BY_NETWORK), everything else for freshWithinDays.
@@ -679,12 +689,15 @@ export function createRealRepos(): Repos {
 
     subscribers: {
       async upsertByEmail(row) {
-        const { data, error } = await db()
-          .from("subscribers")
-          .upsert({ ...row, email: row.email.toLowerCase() }, { onConflict: "email" })
-          .select("*")
-          .single();
-        if (error) fail("Saving subscriber", error);
+        const save = (values: typeof row) =>
+          db()
+            .from("subscribers")
+            .upsert({ ...values, email: values.email.toLowerCase() }, { onConflict: "email" })
+            .select("*")
+            .single();
+        let { data, error } = await save(row);
+        if (error?.code === UNKNOWN_COLUMN) ({ data, error } = await save(withoutSource(row)));
+        if (error || !data) fail("Saving subscriber", error);
         return data;
       },
       async getByEmail(email) {
@@ -693,7 +706,9 @@ export function createRealRepos(): Repos {
         return data;
       },
       async updateByEmail(email, patch) {
-        const { error } = await db().from("subscribers").update(patch).eq("email", email.toLowerCase());
+        const save = (values: typeof patch) => db().from("subscribers").update(values).eq("email", email.toLowerCase());
+        let { error } = await save(patch);
+        if (error?.code === UNKNOWN_COLUMN) ({ error } = await save(withoutSource(patch)));
         if (error) fail("Updating subscriber", error);
       },
       async deleteByEmail(email) {

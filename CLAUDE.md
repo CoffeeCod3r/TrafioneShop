@@ -118,6 +118,14 @@ about the recipient and can optionally add a photo of them.
   the function is missing; migration `20261207010000_recommend_performance.sql`). Cached 10 min per server instance
   (`lib/services/impl/pool-cache.ts`). `npm run load:test` is read-only and runs against the real database.
 
+## Recipients, children and saving results
+- Quiz recipients and age groups: `lib/quiz/family.ts` (old codes girlfriend/boyfriend/boss are mapped; product
+  recipient codes did not change). Gifts for children go through the HARD filter `lib/recommend/child-safety.ts`
+  on every path; no photo is taken for a child or teenager. Tests `npm run test:family`, check `npm run eval:family`.
+- "Zapisz prezenty": e-mail (`lib/save`, `/api/results/[id]/email`; 5 per IP per hour, 3 per result; the address is
+  stored only with the reminder box ticked, logs carry its hash) and PDF (print view `/wynik/[id]/pdf`). Shop links
+  only through `/go`; pictures: feed photo or PNG illustration (`public/illustrations/png`). Tests `npm run test:save`.
+
 ## Security (see SECURITY_AUDIT.md)
 - The repository is PUBLIC: never put real values in `.env.example` or any tracked file.
 - `proxy.ts` guards `/admin` and `/api/admin/*` (session 401, same Origin for non-GET 403); every admin route also checks

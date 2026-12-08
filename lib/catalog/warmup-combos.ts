@@ -4,8 +4,8 @@
  *   recipient: dad | mom | girlfriend | boyfriend | friend | boss | grandparent
  *   budget:    50 | 100 | 200 | 500 (zł, the quiz budget = the upper limit)
  *   interest:  one tag from lib/tags.ts (the quiz's interests), e.g. "kawa", "gotowanie", "gry"
- * The quiz has no child / teenager option (children's products are left out on purpose), and a colleague is covered
- * by "friend" and "boss".
+ * These are product recipient codes (lib/quiz/family.ts maps the quiz tiles to them). Children and teenagers are not
+ * warmed up (their results depend on the age), and a colleague is covered by "friend" and "boss".
  *
  * With at least 200 results from the last 30 days, `catalog:warmup` uses the 40 most frequent combinations of
  * real quizzes instead of this list.

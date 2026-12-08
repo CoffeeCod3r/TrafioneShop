@@ -1,6 +1,16 @@
 import { z } from "zod";
 
 import { ALLOWED_TAGS } from "../tags.ts";
+import {
+  AGE_GROUPS,
+  ALL_TOPICS,
+  isMinorRecipient,
+  LEGACY_RECIPIENTS,
+  MAX_TOPICS,
+  RECIPIENT_OPTIONS,
+  topicsByValue,
+  topicsFor,
+} from "./family.ts";
 
 /**
  * Quiz options and validation. Values are stable English codes (stored in results.answers),
@@ -9,15 +19,7 @@ import { ALLOWED_TAGS } from "../tags.ts";
 
 type Option<V extends string | number> = { value: V; label: string; emoji: string };
 
-export const RECIPIENT_OPTIONS = [
-  { value: "dad", label: "Tata", emoji: "👨" },
-  { value: "mom", label: "Mama", emoji: "👩" },
-  { value: "girlfriend", label: "Dziewczyna", emoji: "💁‍♀️" },
-  { value: "boyfriend", label: "Chłopak", emoji: "💁‍♂️" },
-  { value: "friend", label: "Przyjaciel / przyjaciółka", emoji: "🤝" },
-  { value: "boss", label: "Szef / szefowa", emoji: "💼" },
-  { value: "grandparent", label: "Dziadek / babcia", emoji: "👵" },
-] as const satisfies readonly Option<string>[];
+export { AGE_GROUPS, RECIPIENT_OPTIONS };
 
 export const BUDGET_OPTIONS = [
   { value: 50, label: "do 50 zł", emoji: "🪙" },
@@ -61,6 +63,23 @@ export const DESCRIPTION_SUGGESTIONS = [
   "gra w planszówki",
 ] as const;
 
+/** Placeholder and suggestions of the description field, worded for who the gift is for. */
+export function descriptionHints(recipient: string | null | undefined): { placeholder: string; suggestions: readonly string[] } {
+  if (recipient === "child") {
+    return {
+      placeholder: "np. kocha dinozaury, dużo rysuje, lubi bajki o zwierzętach",
+      suggestions: ["kocha dinozaury", "lubi klocki", "dużo rysuje", "kocha zwierzęta", "lubi bajki", "gra w piłkę"],
+    };
+  }
+  if (recipient === "teen") {
+    return {
+      placeholder: "np. gra na konsoli, słucha muzyki, czyta fantastykę",
+      suggestions: ["gra na konsoli", "słucha muzyki", "lubi anime", "uprawia sport", "dużo czyta", "gra w planszówki"],
+    };
+  }
+  return { placeholder: "np. alternatywka, kocha koty, słucha winyli, pije matchę", suggestions: DESCRIPTION_SUGGESTIONS };
+}
+
 /**
  * Cleans the free-text description of the recipient. Everything that could carry contact data or an
  * injected link is replaced by a space: control and invisible characters, angle brackets and braces
@@ -92,6 +111,8 @@ export function normalizeDescription(value: string): string {
 export const MIN_INTERESTS = 3;
 export const MAX_INTERESTS = 5;
 export const OWNED_ITEMS_MAX_LENGTH = 100;
+/** Tags that up to MAX_TOPICS choices of a short list can stand for. */
+const MAX_TOPIC_TAGS = 12;
 
 type Values<T extends readonly { value: unknown }[]> = T[number]["value"];
 
@@ -109,11 +130,17 @@ export const budgetSchema = z.literal(
 export const occasionSchema = z.enum(valuesOf(OCCASION_OPTIONS), required("Wybierz okazję."));
 export const interestsSchema = z
   .array(z.enum(ALLOWED_TAGS, required("Nieznane zainteresowanie.")), required("Wybierz zainteresowania."))
-  .min(MIN_INTERESTS, `Wybierz co najmniej ${MIN_INTERESTS} zainteresowania.`)
-  .max(MAX_INTERESTS, `Możesz wybrać maksymalnie ${MAX_INTERESTS} zainteresowań.`)
+  .min(1, "Wybierz zainteresowania.")
+  .max(MAX_TOPIC_TAGS, `Możesz wybrać maksymalnie ${MAX_INTERESTS} zainteresowań.`)
   .refine((items) => new Set(items).size === items.length, "Zainteresowania nie mogą się powtarzać.");
-export const lifestyleSchema = z.enum(valuesOf(LIFESTYLE_OPTIONS), required("Wybierz styl życia."));
-export const giftTypeSchema = z.enum(valuesOf(GIFT_TYPE_OPTIONS), required("Wybierz typ prezentu."));
+export const ageGroupSchema = z.enum(valuesOf(AGE_GROUPS), required("Wybierz wiek.")).optional();
+export const topicsSchema = z
+  .array(z.enum(ALL_TOPICS.map((topic) => topic.value) as [string, ...string[]], required("Nieznane zainteresowanie.")))
+  .max(MAX_TOPICS, `Możesz wybrać maksymalnie ${MAX_TOPICS}.`)
+  .refine((items) => new Set(items).size === items.length, "Zainteresowania nie mogą się powtarzać.")
+  .optional();
+export const lifestyleSchema = z.enum(valuesOf(LIFESTYLE_OPTIONS), required("Wybierz styl życia.")).optional();
+export const giftTypeSchema = z.enum(valuesOf(GIFT_TYPE_OPTIONS), required("Wybierz typ prezentu.")).optional();
 export const ownedItemsSchema = z
   .string()
   .trim()
@@ -128,8 +155,14 @@ export const descriptionSchema = z
   .pipe(z.string().max(DESCRIPTION_MAX_LENGTH, `Maksymalnie ${DESCRIPTION_MAX_LENGTH} znaków.`))
   .optional();
 
-export const quizAnswersSchema = z.object({
+const quizAnswersObject = z.object({
   recipient: recipientSchema,
+  /** Children and teenagers only. */
+  ageGroup: ageGroupSchema,
+  /** The short interest list (children, teenagers, grandparents); `interests` is derived from it. */
+  topics: topicsSchema,
+  /** Never asked: filled in when an old result said "girlfriend" or "boyfriend". */
+  gender: z.enum(["f", "m"]).optional(),
   budget: budgetSchema,
   occasion: occasionSchema,
   interests: interestsSchema,
@@ -139,32 +172,120 @@ export const quizAnswersSchema = z.object({
   description: descriptionSchema,
 });
 
-export type QuizAnswers = z.infer<typeof quizAnswersSchema>;
+export type QuizAnswers = z.infer<typeof quizAnswersObject>;
 export type QuizDraft = Partial<QuizAnswers>;
 export type QuizField = keyof QuizAnswers;
+type Errors = Partial<Record<QuizField, string>>;
 
-/** Fields validated on each question screen, in order. */
-export const QUIZ_QUESTION_FIELDS: QuizField[][] = [
-  ["recipient"],
-  ["budget"],
-  ["occasion"],
-  ["interests"],
-  ["lifestyle"],
-  ["giftType", "ownedItems"],
-  ["description"],
-];
+/**
+ * Brings answers of any quiz version to today's shape: old recipient codes are mapped, the tags of the short list are
+ * filled in, and fields that the recipient's branch does not ask about are dropped.
+ */
+export function upgradeAnswers(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const answers = { ...(raw as Record<string, unknown>) };
+  const legacy = typeof answers.recipient === "string" ? LEGACY_RECIPIENTS[answers.recipient] : undefined;
+  if (legacy) {
+    answers.recipient = legacy.recipient;
+    if (legacy.gender) answers.gender ??= legacy.gender;
+  }
+  const recipient = typeof answers.recipient === "string" ? answers.recipient : null;
+  if (isMinorRecipient(recipient)) {
+    delete answers.lifestyle;
+    delete answers.giftType;
+    delete answers.ownedItems;
+  } else {
+    delete answers.ageGroup;
+  }
+  if (topicsFor(recipient, null) === null) delete answers.topics;
+  else if (Array.isArray(answers.topics) && answers.topics.length > 0) {
+    answers.interests = [...new Set(topicsByValue(answers.topics.filter((value) => typeof value === "string")).flatMap((topic) => topic.tags))];
+  }
+  return answers;
+}
+
+/** Rules that depend on the recipient. Only the problems of the fields present in the draft's branch. */
+function branchErrors(draft: QuizDraft): Errors {
+  const errors: Errors = {};
+  const recipient = draft.recipient;
+  if (!recipient) return errors;
+  if (isMinorRecipient(recipient)) {
+    const group = AGE_GROUPS.find((item) => item.value === draft.ageGroup);
+    if (!group || group.recipient !== recipient) errors.ageGroup = "Wybierz wiek.";
+    const allowed = new Set((topicsFor(recipient, draft.ageGroup) ?? []).map((topic) => topic.value));
+    if (!draft.topics?.length) errors.topics = "Wybierz co najmniej jedno zainteresowanie.";
+    else if (draft.topics.some((value) => !allowed.has(value))) errors.topics = "Ta opcja nie pasuje do wieku dziecka.";
+    return errors;
+  }
+  if (recipient === "grandparent") {
+    // Results saved before the short list have tags only: still valid.
+    if (!draft.topics?.length && !draft.interests?.length) errors.topics = "Wybierz co najmniej jedno zainteresowanie.";
+  } else {
+    const count = draft.interests?.length ?? 0;
+    if (count < MIN_INTERESTS) errors.interests = `Wybierz co najmniej ${MIN_INTERESTS} zainteresowania.`;
+    else if (count > MAX_INTERESTS) errors.interests = `Możesz wybrać maksymalnie ${MAX_INTERESTS} zainteresowań.`;
+  }
+  if (!draft.lifestyle) errors.lifestyle = "Wybierz styl życia.";
+  if (!draft.giftType) errors.giftType = "Wybierz typ prezentu.";
+  return errors;
+}
+
+export const quizAnswersSchema = z.preprocess(
+  upgradeAnswers,
+  quizAnswersObject.superRefine((answers, context) => {
+    for (const [field, message] of Object.entries(branchErrors(answers))) context.addIssue({ code: "custom", path: [field], message });
+  }),
+);
+
+export type QuizStep = "recipient" | "age" | "budget" | "occasion" | "interests" | "lifestyle" | "gift" | "description" | "photo";
+
+/**
+ * Screens of the quiz for this recipient, in order. The last one ("photo") holds the summary and the submit button;
+ * for children and teenagers it asks for no photo (we never analyze children's photos). A child gets 7 screens.
+ */
+export function quizSteps(recipient: string | null | undefined): QuizStep[] {
+  const minor = isMinorRecipient(recipient);
+  return [
+    "recipient",
+    ...(minor ? (["age"] as const) : []),
+    "budget",
+    "occasion",
+    "interests",
+    ...(minor ? [] : (["lifestyle", "gift"] as const)),
+    "description",
+    "photo",
+  ];
+}
+
+const STEP_FIELDS: Record<QuizStep, QuizField[]> = {
+  recipient: ["recipient"],
+  age: ["ageGroup"],
+  budget: ["budget"],
+  occasion: ["occasion"],
+  interests: ["interests", "topics"],
+  lifestyle: ["lifestyle"],
+  gift: ["giftType", "ownedItems"],
+  description: ["description"],
+  photo: [],
+};
+
+export function stepFields(step: QuizStep): QuizField[] {
+  return STEP_FIELDS[step];
+}
 
 /** Validates only the given fields of a draft. Returns the first error per field. */
-export function validateFields(draft: QuizDraft, fields: QuizField[]): Partial<Record<QuizField, string>> {
-  const shape = Object.fromEntries(fields.map((field) => [field, quizAnswersSchema.shape[field]]));
-  const result = z.object(shape).safeParse(draft);
-  if (result.success) return {};
-
-  const errors: Partial<Record<QuizField, string>> = {};
-  for (const issue of result.error.issues) {
-    const field = issue.path[0] as QuizField;
-    errors[field] ??= issue.message;
+export function validateFields(draft: QuizDraft, fields: QuizField[]): Errors {
+  const upgraded = upgradeAnswers(draft) as QuizDraft;
+  const errors: Errors = {};
+  const shape = quizAnswersObject.shape;
+  // The short list replaces the tags: an empty `interests` is reported as the branch's own message below.
+  const checked = fields.filter((field) => !(field === "interests" && topicsFor(upgraded.recipient, upgraded.ageGroup) !== null));
+  const result = z.object(Object.fromEntries(checked.map((field) => [field, shape[field]]))).safeParse(upgraded);
+  if (!result.success) {
+    for (const issue of result.error.issues) errors[issue.path[0] as QuizField] ??= issue.message;
   }
+  const branch = branchErrors(upgraded);
+  for (const field of fields) if (branch[field]) errors[field] = branch[field];
   return errors;
 }
 

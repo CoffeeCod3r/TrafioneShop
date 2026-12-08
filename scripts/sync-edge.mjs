@@ -12,9 +12,14 @@ const FILES = [
   "lib/catalog-check/check.ts",
   "lib/catalog-check/runner.ts",
   "lib/paid/schema.ts",
+  "lib/search/dedication-templates.ts",
   "lib/prompts.ts",
   "lib/tags.ts",
   "lib/quiz/schema.ts",
+  "lib/quiz/family.ts",
+  "lib/recommend/age.ts",
+  "lib/recommend/child-safety.ts",
+  "lib/crawl/filters.ts",
   "lib/db.ts",
 ];
 const target = path.join("supabase", "functions", "_shared");

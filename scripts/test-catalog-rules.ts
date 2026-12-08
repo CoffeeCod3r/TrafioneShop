@@ -109,7 +109,7 @@ section("Coverage: interest x budget x recipient");
   type Row = import("../lib/services/db.ts").CoverageProductRow;
   const now = Date.UTC(2026, 11, 3);
   const row = (index: number, shop: string, tags: string[], price: number, recipients: string[] = [], daysOld = 1, status = "active"): Row => ({
-    id: String(index), price_pln: price, tags, recipients, merchant: shop, shop_domain: `${shop}.pl`, status: status as Row["status"], network: "direct",
+    id: String(index), name: "Produkt testowy", price_pln: price, tags, recipients, merchant: shop, shop_domain: `${shop}.pl`, status: status as Row["status"], network: "direct",
     category: "hobby", last_check_at: new Date(now - daysOld * 86_400_000).toISOString(),
   });
   const products: Row[] = [];

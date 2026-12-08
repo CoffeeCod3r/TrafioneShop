@@ -40,8 +40,8 @@ export type ProductCandidateQuery = {
   anyOfTags?: readonly string[];
   /** Products with any of these tags are excluded. */
   noneOfTags?: readonly string[];
-  /** Quiz recipient code: products for other recipients are left out (an empty list fits everyone). */
-  recipient?: string;
+  /** Product recipient code(s): products for other recipients are left out (an empty list fits everyone). */
+  recipient?: string | readonly string[];
   /** Exact category match (used for out-of-stock replacements). */
   category?: string;
   /** Product IDs to leave out. */
@@ -80,6 +80,8 @@ export type PoolRanking = {
   occasions: readonly string[];
   gender: string;
   age: number | null;
+  /** Gift for someone under 18: the database narrows the candidates to children's products. */
+  childAge?: number | null;
   lifestyle: string | null;
   giftType: string | null;
   /** Lower end of the budget range: cheaper products rank after the ones inside it. */
@@ -353,8 +355,8 @@ export type RuleTagPatch = {
 /** What coverage:report needs of a product. */
 export type CoverageProductRow = Pick<
   ProductRow,
-  "id" | "price_pln" | "tags" | "recipients" | "merchant" | "status" | "network" | "category" | "last_check_at"
-> & { shop_domain: string | null };
+  "id" | "name" | "price_pln" | "tags" | "recipients" | "merchant" | "status" | "network" | "category" | "last_check_at"
+> & { shop_domain: string | null; age_min?: number | null; age_max?: number | null };
 
 /** The crawl-based catalog (lib/crawl, lib/catalog): shop list, probe, crawl, rule tagging, coverage, run log. */
 export type CrawlRepo = {
