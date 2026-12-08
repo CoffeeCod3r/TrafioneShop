@@ -208,3 +208,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* PDF of a result (/wynik/[id]/pdf): print only the document, without the site's header, footer and banners. */
+@media print {
+  body:has([data-print-view]) {
+    background: #fff;
+  }
+  body:has([data-print-view]) > :not(main) {
+    display: none !important;
+  }
+}

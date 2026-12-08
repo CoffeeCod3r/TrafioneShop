@@ -71,3 +71,9 @@ export function getIllustration(category: string | null | undefined): Illustrati
   if (!resolved) return GENERIC_ILLUSTRATION;
   return { src: `/illustrations/${resolved}.svg`, alt: `Ilustracja: ${ALT[resolved]}` };
 }
+
+/** The same picture as PNG (public/illustrations/png): e-mail clients such as Gmail do not show SVG. */
+export function getRasterIllustration(category: string | null | undefined): Illustration {
+  const { src, alt } = getIllustration(category);
+  return { src: src.replace("/illustrations/", "/illustrations/png/").replace(/\.svg$/, ".png"), alt };
+}

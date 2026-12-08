@@ -13,6 +13,15 @@ function fail(action: string, error: { code?: string } | null): never {
   throw new Error(`${action} failed (${error?.code ?? "unknown"})`);
 }
 
+/** PostgREST: the column does not exist (yet), here subscribers.source before migration 20261208010000. */
+const UNKNOWN_COLUMN = "PGRST204";
+
+function withoutSource<T extends { source?: string | null }>(row: T): Omit<T, "source"> {
+  const copy = { ...row };
+  delete copy.source;
+  return copy;
+}
+
 /** Postgres array literal. Values are ALLOWED_TAGS; quoting handles Polish characters. */
 function pgArray(values: readonly string[]): string {
   return `{${values.map((value) => `"${value.replace(/["\\]/g, "")}"`).join(",")}}`;
@@ -680,12 +689,15 @@ export function createRealRepos(): Repos {
 
     subscribers: {
       async upsertByEmail(row) {
-        const { data, error } = await db()
-          .from("subscribers")
-          .upsert({ ...row, email: row.email.toLowerCase() }, { onConflict: "email" })
-          .select("*")
-          .single();
-        if (error) fail("Saving subscriber", error);
+        const save = (values: typeof row) =>
+          db()
+            .from("subscribers")
+            .upsert({ ...values, email: values.email.toLowerCase() }, { onConflict: "email" })
+            .select("*")
+            .single();
+        let { data, error } = await save(row);
+        if (error?.code === UNKNOWN_COLUMN) ({ data, error } = await save(withoutSource(row)));
+        if (error || !data) fail("Saving subscriber", error);
         return data;
       },
       async getByEmail(email) {
@@ -694,7 +706,9 @@ export function createRealRepos(): Repos {
         return data;
       },
       async updateByEmail(email, patch) {
-        const { error } = await db().from("subscribers").update(patch).eq("email", email.toLowerCase());
+        const save = (values: typeof patch) => db().from("subscribers").update(values).eq("email", email.toLowerCase());
+        let { error } = await save(patch);
+        if (error?.code === UNKNOWN_COLUMN) ({ error } = await save(withoutSource(patch)));
         if (error) fail("Updating subscriber", error);
       },
       async deleteByEmail(email) {

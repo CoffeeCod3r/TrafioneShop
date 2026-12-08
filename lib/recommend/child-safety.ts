@@ -37,14 +37,19 @@ const ALCOHOL =
   /\b(?:wino|wina|winem|piwo|piwa|piwem)\b|do wina|do piwa|winiarsk|piwosz|kieliszk|karafk|korkociag|dekanter|\bkufel|\bkufl|whisk|\bwodk|\brum\b|\bgin\b|\bdrink|alkohol|barmansk|\bshaker|nalewk|likier|bimber/;
 const SHARP =
   /\b(?:noz|noze|nozy|noza)\b|scyzoryk|multitool|siekier|toporek|maczet|\btasak|brzytw|zyletk|\bpila\b|\bpily\b|pilark|wiertark|wkretark|szlifierk|lutownic|\bpalnik|\bdluto|\bszabl|\bkatana/;
-const COSMETICS = /perfum|woda toaletowa|woda perfumowana|\bkrem\b|\bserum\b|makijaz|pomadk|\bpodklad\b|do golenia|depilac|przeciwzmarszcz|samoopalacz/;
+const COSMETICS = /perfum|woda toaletowa|woda perfumowana|\bkrem\b|\bserum\b|makijaz|pomadk|\bpodklad\b|do golenia|depilac|przeciwzmarszcz|samoopalacz|do oczu|do ust|do brwi|do rzes|do powiek|do paznokci/;
 /** Titles rated 16/18 that shops often list without the rating. */
 const ADULT_GAMES = /\bgta\b|grand theft|call of duty|cyberpunk|wiedzmin 3|mortal kombat|\bdoom\b|resident evil|\bdiablo\b|cards against|karty przeciwko/;
-const PET = /dla psa|dla psow|dla kota|dla kotow|dla pupila|\bkarma\b|\bkuweta|\bsmycz|\bobroza/;
+const PET = /dla psa|dla psow|dla kota|dla kotow|dla pupila|dla zwierzat|dla zwierzakow|legowisk|drapak|\bkarma\b|\bkuweta|\bsmycz|\bobroza/;
 const DEVICES = /smartfon|smartwatch|smartband|\btablet\b|konsol|playstation|\bxbox\b|nintendo|sluchawk|\blaptop|powerbank|\bdron\b|gogle vr/;
 const SMALL_PARTS = /drobn\w* element|mal\w* element|mal\w* czesci|koralik|magnes|bateri\w* guzik|\blego\b(?!.*duplo)|puzzle \d{3,}/;
-/** 9-12: categories that suit children even when the shop does not say so. */
-const NEUTRAL_TAGS = ["planszówki", "puzzle", "rysowanie", "kreatywność"];
+/**
+ * 9-12: things that suit children even when the shop does not say so. By name, not by tag: the "kreatywność" and
+ * "rysowanie" tags also sit on hand-painted mugs and jewellery.
+ */
+const NEUTRAL_NAMES = /kredk|\bfarby|flamastr|szkicownik|do rysowania|malowank|malowanie po numerach|(?:zestaw|pudelko) (?:kreatywn|artystyczn|plastyczn)|puzzle|gra planszowa|gra karciana|planszow|plastelin|modelin|origami/;
+/** Regular LEGO sets without an age on them are built for school children. */
+const LEGO_SCHOOL_AGE = 6;
 
 export function childRejection(item: ChildCheckItem, age: number, options: { requireEvidence?: boolean } = {}): ChildRejection | null {
   const tags = item.tags ?? [];
@@ -55,6 +60,7 @@ export function childRejection(item: ChildCheckItem, age: number, options: { req
   const kidMarked = KID_WORDS.test(text);
 
   if (minAge > age) return "age";
+  if (age < LEGO_SCHOOL_AGE && marks.min === null && /\blego\b/.test(text) && !/duplo|classic/.test(text)) return "age";
   if (restrictedKind(item.name, item.category ?? null) !== null || ADULT.test(text)) return "adult";
   if (ALCOHOL.test(text) || tags.includes("wino") || tags.includes("piwo")) return "alcohol";
   if (SHARP.test(text) || (tags.includes("narzędzia") && !kidMarked)) return "sharp";
@@ -78,7 +84,7 @@ export function childRejection(item: ChildCheckItem, age: number, options: { req
       (item.age_max !== null && item.age_max !== undefined && item.age_max <= 12) ||
       tags.includes("zabawki") ||
       tags.includes("dzieci") ||
-      (age >= ELECTRONICS_AGE && tags.some((tag) => NEUTRAL_TAGS.includes(tag)));
+      (age >= ELECTRONICS_AGE && NEUTRAL_NAMES.test(name));
     if (!evidence) return "not_for_children";
   }
   return null;

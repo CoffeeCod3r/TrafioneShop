@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 /** DRAFT – to be verified by the owner (and ideally a lawyer) before launch. */
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage title="Polityka prywatności" updated="23 listopada 2026 r.">
+    <LegalPage title="Polityka prywatności" updated="9 grudnia 2026 r.">
       <section>
         <h2>1. Kto jest administratorem danych</h2>
         <p>Administratorem danych osobowych użytkowników serwisu Prezentoskop jest:</p>
@@ -116,9 +116,18 @@ export default function PrivacyPolicyPage() {
             interes (art. 6 ust. 1 lit. f RODO). Okres: <Val v={LEGAL.retentionClicks} ph="[OKRES, np. 24 miesiące]" />.
           </li>
           <li>
-            <strong>Adres e-mail i wybrane okazje</strong> (tylko jeśli zapiszesz się na przypomnienia): do wysyłania
-            przypomnień i pomysłów na prezenty. Podstawa: Twoja zgoda (art. 6 ust. 1 lit. a RODO), potwierdzona
-            kliknięciem w link w e-mailu. Niepotwierdzone zapisy usuwamy po 7 dniach. Po wypisaniu się usuwamy rekord.
+            <strong>Wysłanie wyniku na e-mail</strong> („Zapisz prezenty”): podanego adresu używamy wyłącznie do
+            jednorazowej wysyłki tej wiadomości i nie zapisujemy go w naszej bazie. W logach technicznych zostaje tylko
+            skrót (hash) adresu, a wiadomość dostarcza Resend, który prowadzi własny rejestr wysyłek. Żeby ograniczać
+            nadużycia, liczymy wysyłki na wynik i na skrót adresu IP. Podstawa: wykonanie usługi, o którą prosisz
+            (art. 6 ust. 1 lit. b RODO).
+          </li>
+          <li>
+            <strong>Adres e-mail i wybrane okazje</strong> (tylko jeśli zapiszesz się na przypomnienia albo przy
+            wysyłce wyniku zaznaczysz osobne, domyślnie odznaczone pole „Chcę dostać przypomnienie przed kolejnymi
+            okazjami”): do wysyłania przypomnień i pomysłów na prezenty. Zapisujemy adres, okazje, datę zgody i miejsce
+            jej udzielenia. Podstawa: Twoja zgoda (art. 6 ust. 1 lit. a RODO), potwierdzona kliknięciem w link w
+            e-mailu. Niepotwierdzone zapisy usuwamy po 7 dniach. Po wypisaniu się usuwamy rekord.
           </li>
           <li>
             <strong>Dane płatności</strong>: płatności obsługuje Stripe. Dane karty lub kodu BLIK wpisujesz na stronie

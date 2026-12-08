@@ -941,5 +941,156 @@
     "commission_rate": 0.05,
     "in_stock": true,
     "updated_at": "2026-11-14T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000051",
+    "network": "demo",
+    "merchant": "Klockowy Świat",
+    "external_id": "demo-51",
+    "name": "Klocki konstrukcyjne dinozaury 3+",
+    "description": "Przykładowy produkt demo: klocki konstrukcyjne dinozaury 3+.",
+    "price_pln": 79,
+    "category": "Zabawki > Klocki",
+    "tags": [
+      "zabawki",
+      "kreatywność"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000051",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000052",
+    "network": "demo",
+    "merchant": "Pluszowa Chatka",
+    "external_id": "demo-52",
+    "name": "Pluszak dinozaur dla dzieci 3+",
+    "description": "Przykładowy produkt demo: pluszak dinozaur dla dzieci 3+.",
+    "price_pln": 49,
+    "category": "Zabawki > Pluszaki",
+    "tags": [
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000052",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000053",
+    "network": "demo",
+    "merchant": "Drewniany Konik",
+    "external_id": "demo-53",
+    "name": "Drewniane klocki dla przedszkolaka 3+",
+    "description": "Przykładowy produkt demo: drewniane klocki dla przedszkolaka 3+.",
+    "price_pln": 65,
+    "category": "Zabawki > Klocki",
+    "tags": [
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000053",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000054",
+    "network": "demo",
+    "merchant": "Bajkowa Półka",
+    "external_id": "demo-54",
+    "name": "Książka o dinozaurach dla dzieci 3+",
+    "description": "Przykładowy produkt demo: książka o dinozaurach dla dzieci 3+.",
+    "price_pln": 39,
+    "category": "Książki > Dla dzieci",
+    "tags": [
+      "książki",
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000054",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000055",
+    "network": "demo",
+    "merchant": "Pluszowa Chatka",
+    "external_id": "demo-55",
+    "name": "Puzzle dla dzieci dinozaury 60 elementów 4+",
+    "description": "Przykładowy produkt demo: puzzle dla dzieci dinozaury 60 elementów 4+.",
+    "price_pln": 35,
+    "category": "Zabawki > Puzzle",
+    "tags": [
+      "puzzle",
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000055",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000056",
+    "network": "demo",
+    "merchant": "Kolorowa Pracownia",
+    "external_id": "demo-56",
+    "name": "Zestaw kredek i farb dla dzieci 3+",
+    "description": "Przykładowy produkt demo: zestaw kredek i farb dla dzieci 3+.",
+    "price_pln": 55,
+    "category": "Zabawki > Plastyka",
+    "tags": [
+      "rysowanie",
+      "kreatywność",
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000056",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000057",
+    "network": "demo",
+    "merchant": "Kolorowa Pracownia",
+    "external_id": "demo-57",
+    "name": "Zestaw do rysowania dla dzieci 8+",
+    "description": "Przykładowy produkt demo: zestaw do rysowania dla dzieci 8+.",
+    "price_pln": 119,
+    "category": "Zabawki > Plastyka",
+    "tags": [
+      "rysowanie",
+      "kreatywność",
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000057",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "id": "d0000000-0000-4000-8000-000000000058",
+    "network": "demo",
+    "merchant": "Drewniany Konik",
+    "external_id": "demo-58",
+    "name": "Grzechotka sensoryczna dla niemowląt 0+",
+    "description": "Przykładowy produkt demo: grzechotka sensoryczna dla niemowląt 0+.",
+    "price_pln": 42,
+    "category": "Zabawki > Niemowlęta",
+    "tags": [
+      "zabawki"
+    ],
+    "image_url": "/illustrations/gry.svg",
+    "affiliate_url": "/demo-produkt/d0000000-0000-4000-8000-000000000058",
+    "commission_rate": 0.03,
+    "in_stock": true,
+    "updated_at": "2026-12-09T00:00:00.000Z"
   }
 ]

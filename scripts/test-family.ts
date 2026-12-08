@@ -3,6 +3,8 @@
  *
  *   npm run test:family
  */
+export {};
+
 const { parseAgeMarks } = await import("../lib/recommend/age.ts");
 const { childRejection } = await import("../lib/recommend/child-safety.ts");
 const { productRecipients, normalizeRecipient, topicsFor, RECIPIENT_OPTIONS } = await import("../lib/quiz/family.ts");
@@ -34,12 +36,19 @@ check(reject("Klocki 6+", 3, { tags: ["zabawki"] }) === "age", "age_min above th
 check(reject("Pluszak", 3, { tags: ["zabawki"], age_min: 5 }) === "age", "stored age_min counts too");
 check(reject("Zestaw kieliszków do wina", 9, { tags: ["dom"] }) !== null, "no alcohol accessories");
 check(reject("Scyzoryk dla dzieci", 9) === "sharp", "no knives");
+check(reject("Kredka do oczu, nr 13", 9, { tags: ["rysowanie"] }) === "cosmetics", "an eye pencil is not a crayon");
 check(reject("Perfumy damskie", 13, { tags: ["perfumy"] }) === "cosmetics", "no adult cosmetics");
 check(reject("Gra GTA V", 13, { tags: ["gry"] }) === "game_rating", "no 18+ games");
 check(reject("Gra na konsolę PEGI 16", 13) === "age", "PEGI 16 is too old for 13");
 check(reject("Smartwatch dla dzieci", 6, { tags: ["technologia"] }) === "electronics", "no electronics under 9");
 check(reject("Smartwatch dla dzieci", 9, { tags: ["technologia"] }) === null, "electronics from 9");
 check(reject("Młynek do kawy", 6, { tags: ["kawa"] }) === "not_for_children", "an adult product never fills a child's list");
+
+check(reject("Legowisko dla zwierząt 80 x 70 cm", 3, { age_max: 12 }) === "pet", "a pet bed is not a child's gift");
+check(reject("LEGO 71853 Ninjago Bitwa w Smoczym Mechu", 3, { age_max: 12 }) === "age", "a school-age LEGO set is not for a preschooler");
+check(reject("LEGO DUPLO Farma", 3) === null, "DUPLO is");
+check(reject("Srebrne kolczyki koła", 9, { tags: ["kreatywność"] }) === "not_for_children", "a creative tag alone is no proof for children");
+check(reject("Kredki ołówkowe 36 kolorów", 9, { tags: ["rysowanie"] }) === null, "crayons suit a 10-year-old");
 
 console.log("Recipients");
 check(normalizeRecipient("girlfriend") === "partner" && normalizeRecipient("boyfriend") === "partner" && normalizeRecipient("boss") === "other", "old codes map to new ones");
