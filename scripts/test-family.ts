@@ -50,6 +50,11 @@ check(reject("LEGO DUPLO Farma", 3) === null, "DUPLO is");
 check(reject("Srebrne kolczyki koła", 9, { tags: ["kreatywność"] }) === "not_for_children", "a creative tag alone is no proof for children");
 check(reject("Kredki ołówkowe 36 kolorów", 9, { tags: ["rysowanie"] }) === null, "crayons suit a 10-year-old");
 
+check(reject("Grzechotka sensoryczna dla niemowląt 0+", 3, { tags: ["zabawki"] }) === "age", "a baby rattle is not for a 3-5 year old");
+check(reject("Puzzle 1000 elementów – mapa świata", 3, { tags: ["puzzle", "dzieci"] }) === "age", "no 1000-piece jigsaw for a preschooler");
+check(reject("Puzzle 1000 elementów – mapa świata", 13, { tags: ["puzzle"] }) === null, "a teenager may get it");
+check(reject("Puzzle dla dzieci 24 elementy", 3, { tags: ["puzzle", "dzieci"] }) === null, "a small jigsaw stays");
+
 console.log("Recipients");
 check(normalizeRecipient("girlfriend") === "partner" && normalizeRecipient("boyfriend") === "partner" && normalizeRecipient("boss") === "other", "old codes map to new ones");
 check(RECIPIENT_OPTIONS.length === 9, "9 recipient tiles");

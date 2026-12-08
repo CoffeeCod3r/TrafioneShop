@@ -63,6 +63,23 @@ export const DESCRIPTION_SUGGESTIONS = [
   "gra w planszówki",
 ] as const;
 
+/** Placeholder and suggestions of the description field, worded for who the gift is for. */
+export function descriptionHints(recipient: string | null | undefined): { placeholder: string; suggestions: readonly string[] } {
+  if (recipient === "child") {
+    return {
+      placeholder: "np. kocha dinozaury, dużo rysuje, lubi bajki o zwierzętach",
+      suggestions: ["kocha dinozaury", "lubi klocki", "dużo rysuje", "kocha zwierzęta", "lubi bajki", "gra w piłkę"],
+    };
+  }
+  if (recipient === "teen") {
+    return {
+      placeholder: "np. gra na konsoli, słucha muzyki, czyta fantastykę",
+      suggestions: ["gra na konsoli", "słucha muzyki", "lubi anime", "uprawia sport", "dużo czyta", "gra w planszówki"],
+    };
+  }
+  return { placeholder: "np. alternatywka, kocha koty, słucha winyli, pije matchę", suggestions: DESCRIPTION_SUGGESTIONS };
+}
+
 /**
  * Cleans the free-text description of the recipient. Everything that could carry contact data or an
  * injected link is replaced by a space: control and invisible characters, angle brackets and braces

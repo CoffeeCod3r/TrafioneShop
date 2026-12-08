@@ -51,6 +51,12 @@ const NEUTRAL_NAMES = /kredk|\bfarby|flamastr|szkicownik|do rysowania|malowank|m
 /** Regular LEGO sets without an age on them are built for school children. */
 const LEGO_SCHOOL_AGE = 6;
 
+function puzzleMinAge(name: string): number {
+  if (!/puzzl/.test(name)) return 0;
+  const pieces = Number(/(\d{2,5}) ?(?:elem|el\b|czesc|szt)/.exec(name)?.[1] ?? /puzzle (\d{2,5})\b/.exec(name)?.[1] ?? 0);
+  return pieces >= 500 ? 10 : pieces >= 200 ? 7 : pieces >= 60 ? 5 : 0;
+}
+
 export function childRejection(item: ChildCheckItem, age: number, options: { requireEvidence?: boolean } = {}): ChildRejection | null {
   const tags = item.tags ?? [];
   const name = normalizeForMatching(item.name);
@@ -75,7 +81,9 @@ export function childRejection(item: ChildCheckItem, age: number, options: { req
     return !forBabies || SMALL_PARTS.test(text) ? "not_for_infant" : null;
   }
   // A product made for babies only is not a gift for an older child.
-  if (marks.infant && marks.max === null && age >= 6) return "age";
+  if (marks.infant && marks.max === null) return "age";
+  // A jigsaw without an age on it: the number of pieces tells.
+  if (marks.min === null && age < puzzleMinAge(name)) return "age";
   if (item.age_max !== null && item.age_max !== undefined && age > item.age_max) return "age";
   if (options.requireEvidence && age < TEEN_AGE) {
     const evidence =

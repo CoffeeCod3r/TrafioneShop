@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { PrintButton } from "@/components/results/print-button";
 import { getResultView } from "@/lib/results";
@@ -40,6 +41,8 @@ async function PrintView({ params, searchParams }: PageProps) {
   const [view, query] = await Promise.all([getResultView(id), searchParams]);
   if (!view || view.result.search_status === "searching") notFound();
   const content = buildSavedResult(view, "pdf", SITE_URL);
+  // The date below is the day of the download, so this is rendered per request.
+  await connection();
   const date = new Date().toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Warsaw" });
 
   return (

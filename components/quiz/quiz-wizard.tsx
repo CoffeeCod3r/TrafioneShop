@@ -372,6 +372,7 @@ export function QuizWizard({ demo = false }: QuizWizardProps) {
       {current === "description" && (
         <div className="flex flex-col gap-4">
           <DescriptionStep
+            recipient={draft.recipient}
             value={draft.description ?? ""}
             onChange={(value) => update("description", value)}
             error={errors.description}
