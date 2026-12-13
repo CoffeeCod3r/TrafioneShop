@@ -1,4 +1,4 @@
-import { getAnthropic } from "@/lib/ai/anthropic";
+import { flushAiObservability, getAnthropic } from "@/lib/ai/anthropic";
 import type { StyleProfile } from "@/lib/analyze/schema";
 import { getEnv } from "@/lib/env";
 import type { Dedications } from "@/lib/paid/schema";
@@ -11,5 +11,5 @@ export function writeDedicationsWithClaude(
   answers: QuizAnswers,
   profile: StyleProfile,
 ): Promise<{ dedications: Dedications; usage: UsageEntry[] }> {
-  return run(getAnthropic(), getEnv().ANTHROPIC_MODEL, answers, profile);
+  return run(getAnthropic(), getEnv().ANTHROPIC_MODEL, answers, profile).finally(flushAiObservability);
 }

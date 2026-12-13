@@ -1,6 +1,8 @@
 {
   "imports": {
     "zod": "npm:zod@4",
-    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1"
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@1",
+    "@posthog/ai/anthropic": "npm:@posthog/ai@8/anthropic",
+    "posthog-node": "npm:posthog-node@6"
   }
 }

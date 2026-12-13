@@ -38,6 +38,8 @@ async function start(key: string, host: string) {
     disable_session_recording: true,
     disable_surveys: true,
     person_profiles: "identified_only",
+    // Error tracking: uncaught errors and unhandled promise rejections (still only after analytics consent).
+    capture_exceptions: true,
     before_send: (event) => {
       if (!event) return event;
       for (const property of ["$current_url", "$referrer", "$initial_referrer"]) {

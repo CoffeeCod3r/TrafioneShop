@@ -2,6 +2,7 @@ import { after } from "next/server";
 
 import { describeError, logEvent } from "@/lib/log";
 import { handlePaymentEvent } from "@/lib/paid/handle-payment";
+import { flushPostHogLogs, phLog } from "@/lib/posthog-logs";
 import { getPayments } from "@/lib/services/payments";
 
 // Vercel Hobby (Fluid compute): 300 s is both default and maximum. The web search runs
@@ -23,9 +24,13 @@ export async function POST(request: Request) {
 
   try {
     const { status } = await handlePaymentEvent(event, after);
+    phLog("info", "stripe webhook handled", { status: String(status) });
+    after(flushPostHogLogs);
     return Response.json({ received: true, status });
   } catch (error) {
     logEvent("webhook.failed", describeError(error));
+    phLog("error", "stripe webhook handling failed");
+    after(flushPostHogLogs);
     // 500 makes Stripe retry; the handler is idempotent.
     return Response.json({ error: "Webhook handling failed" }, { status: 500 });
   }
