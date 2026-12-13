@@ -291,6 +291,7 @@ function OfferPicker({
       const data = (await response.json().catch(() => null)) as { url?: string; error?: string; priceChanged?: boolean } | null;
       if (data?.priceChanged) router.refresh();
       if (!response.ok || !data?.url) throw new Error(data?.error ?? "Nie udało się rozpocząć płatności.");
+      track("checkout_started", { offer, amount_grosze: amount, promo_active: quote.promoActive });
       window.location.assign(data.url);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Nie udało się rozpocząć płatności.");

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { getEnv } from "@/lib/env";
+import { emitPostHogLog } from "@/lib/analytics/logs";
 import { describeErrorDetails, logEvent } from "@/lib/log";
 import { isProductionDeploy } from "@/lib/mode";
 import { OFFERS } from "@/lib/offers";
@@ -69,8 +70,10 @@ export async function POST(request: Request) {
           : `${siteUrl}/wynik/${resultId}?platnosc=ok`,
       cancelUrl: `${siteUrl}/wynik/${resultId}`,
     });
+    emitPostHogLog("info", "checkout session created", { offer, amount_grosze: amountGrosze }, { flushAfterResponse: true });
     return Response.json({ url });
   } catch (error) {
+    emitPostHogLog("error", "checkout session failed", {}, { flushAfterResponse: true });
     logEvent("checkout.failed", describeErrorDetails(error));
     return Response.json({ error: "Nie udało się rozpocząć płatności. Spróbuj ponownie." }, { status: 500 });
   }

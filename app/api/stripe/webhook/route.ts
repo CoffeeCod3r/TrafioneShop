@@ -1,5 +1,6 @@
 import { after } from "next/server";
 
+import { emitPostHogLog } from "@/lib/analytics/logs";
 import { describeError, logEvent } from "@/lib/log";
 import { handlePaymentEvent } from "@/lib/paid/handle-payment";
 import { getPayments } from "@/lib/services/payments";
@@ -23,8 +24,10 @@ export async function POST(request: Request) {
 
   try {
     const { status } = await handlePaymentEvent(event, after);
+    emitPostHogLog("info", "payment webhook handled", { status: String(status) }, { flushAfterResponse: true });
     return Response.json({ received: true, status });
   } catch (error) {
+    emitPostHogLog("error", "payment webhook failed", {}, { flushAfterResponse: true });
     logEvent("webhook.failed", describeError(error));
     // 500 makes Stripe retry; the handler is idempotent.
     return Response.json({ error: "Webhook handling failed" }, { status: 500 });
