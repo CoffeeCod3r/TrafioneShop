@@ -26,6 +26,12 @@ export function sourceFromParams(params: Params): string | null {
   return null;
 }
 
+/** utm_source of an outbound click (e.g. "email", "pdf"); null when absent. Fits the clicks.utm_source limit (40). */
+export function clickUtmSource(params: URLSearchParams): string | null {
+  const utm = params.get("utm_source")?.trim().toLowerCase().replace(/[^a-z0-9_.-]+/g, "_").slice(0, 40);
+  return utm && SOURCE_PATTERN.test(utm) ? utm : null;
+}
+
 export function isValidSource(value: unknown): value is string {
   return typeof value === "string" && SOURCE_PATTERN.test(value);
 }

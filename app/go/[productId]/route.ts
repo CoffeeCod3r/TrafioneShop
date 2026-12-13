@@ -1,3 +1,4 @@
+import { clickUtmSource } from "@/lib/attribution";
 import { describeError, logEvent } from "@/lib/log";
 import { affiliateNetworkDomains, hostMatches, safeOutboundUrl } from "@/lib/outbound";
 import { toOutboundUrl } from "@/lib/search/core";
@@ -55,6 +56,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ prod
       product_id: product.id,
       url: target.toString(),
       source,
+      utm_source: clickUtmSource(query),
     });
   } catch (error) {
     // Never block the redirect because of analytics (e.g. unknown result_id).

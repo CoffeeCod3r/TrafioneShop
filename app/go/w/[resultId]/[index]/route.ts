@@ -1,3 +1,4 @@
+import { clickUtmSource } from "@/lib/attribution";
 import { describeError, logEvent } from "@/lib/log";
 import { affiliateNetworkDomains, hostMatches, safeOutboundUrl } from "@/lib/outbound";
 import { webPickSchema } from "@/lib/paid/schema";
@@ -52,7 +53,13 @@ export async function GET(
     return Response.redirect(home, 302);
   }
   try {
-    await repos.clicks.create({ result_id: resultId, product_id: null, url: target.toString(), source: "paid-web" });
+    await repos.clicks.create({
+      result_id: resultId,
+      product_id: null,
+      url: target.toString(),
+      source: "paid-web",
+      utm_source: clickUtmSource(new URL(request.url).searchParams),
+    });
   } catch (error) {
     logEvent("click.save_failed", describeError(error));
   }

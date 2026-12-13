@@ -271,6 +271,8 @@ export type ClickRow = {
   product_id: string | null;
   url: string;
   source: ClickSource;
+  /** Where the link was shown when it is not the site itself: "email" or "pdf" (utm_source of the /go link). */
+  utm_source?: string | null;
   /** Test traffic (lib/mode.ts isTestTraffic): left out of the /admin statistics. */
   is_test?: boolean;
 };
