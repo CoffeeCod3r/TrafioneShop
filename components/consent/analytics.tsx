@@ -33,6 +33,8 @@ async function start(key: string, host: string) {
     api_host: host,
     persistence: "localStorage+cookie",
     capture_pageview: "history_change",
+    // Error tracking: uncaught errors and unhandled promise rejections in the browser.
+    capture_exceptions: true,
     // Privacy: no autocapture of clicks/inputs, no session recordings (could show the photo), no surveys.
     autocapture: false,
     disable_session_recording: true,

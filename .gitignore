@@ -58,3 +58,4 @@ next-env.d.ts
 
 # Database copies (customer data): never commit
 /backups/
+.env.local

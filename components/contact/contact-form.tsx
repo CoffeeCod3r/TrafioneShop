@@ -6,6 +6,7 @@ import { Loader2, MailCheck } from "lucide-react";
 
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
+import { track } from "@/lib/analytics/client";
 import { CONTACT_MESSAGE_MAX, CONTACT_MESSAGE_MIN, CONTACT_NAME_MAX } from "@/lib/contact/schema";
 
 const inputClass =
@@ -47,6 +48,7 @@ export function ContactForm({ demo = false }: ContactFormProps) {
       });
       const data = (await response.json().catch(() => null)) as { message?: string; error?: string } | null;
       if (!response.ok) throw new Error(data?.error ?? "Nie udało się wysłać wiadomości.");
+      track("contact_form_submitted");
       setDone(data?.message ?? "Dziękujemy! Wiadomość została wysłana.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Nie udało się wysłać wiadomości.");

@@ -21,11 +21,16 @@ function originOf(url: string | undefined): string {
 }
 const supabaseOrigin = originOf(process.env.NEXT_PUBLIC_SUPABASE_URL);
 // posthog-js sends events to NEXT_PUBLIC_POSTHOG_HOST and loads its extra scripts from the matching assets host.
+const posthogHostOrigin = originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST);
 const posthogOrigins = [
   ...new Set(
-    [originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST), "https://eu.i.posthog.com", "https://eu-assets.i.posthog.com"].filter(
-      Boolean,
-    ),
+    [
+      posthogHostOrigin,
+      // Assets host of the configured region (us.i.posthog.com -> us-assets.i.posthog.com).
+      posthogHostOrigin.replace(".i.posthog.com", "-assets.i.posthog.com"),
+      "https://eu.i.posthog.com",
+      "https://eu-assets.i.posthog.com",
+    ].filter(Boolean),
   ),
 ].join(" ");
 

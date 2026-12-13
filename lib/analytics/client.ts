@@ -17,6 +17,9 @@ export type AnalyticsEvent =
   | "share_clicked"
   | "web_search_viewed"
   | "offer_selected"
+  | "checkout_started"
+  | "product_feedback_submitted"
+  | "contact_form_submitted"
   | "pack_redeemed"
   | "web_search_paid"
   | "web_search_refunded"
@@ -35,6 +38,15 @@ export function setAnalyticsInstance(client: PostHog | null): void {
 export function track(event: AnalyticsEvent, properties: Properties = {}): void {
   try {
     instance?.capture(event, properties);
+  } catch {
+    // Analytics must never break the page.
+  }
+}
+
+/** Reports an error caught by a Next.js error boundary (error.tsx / global-error.tsx); no-op without consent. */
+export function trackException(error: unknown): void {
+  try {
+    instance?.captureException(error);
   } catch {
     // Analytics must never break the page.
   }
