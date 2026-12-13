@@ -251,7 +251,7 @@ function Dashboard({ stats, health, period, learning }: { stats: AdminStats; hea
         <Tile
           label="Kliknięcia"
           value={num.format(stats.clicks)}
-          hint={`darmowe z sieci ${stats.clicksBySource["free-web"]} · katalog ${stats.clicksBySource.catalog + stats.clicksBySource.free} · udost. ${stats.clicksBySource.share} · płatne ${stats.clicksBySource["paid-web"] + stats.clicksBySource.web}`}
+          hint={`darmowe z sieci ${stats.clicksBySource["free-web"]} · katalog ${stats.clicksBySource.catalog + stats.clicksBySource.free} · udost. ${stats.clicksBySource.share} · płatne ${stats.clicksBySource["paid-web"] + stats.clicksBySource.web} · z e-maila ${stats.clicksFromSaved.email} · z PDF ${stats.clicksFromSaved.pdf}`}
         />
         <Tile label="Kliknięcia na wynik" value={dec(stats.clicksPerResult)} />
         <Tile label="Płatności / zwroty" value={`${stats.payments} / ${stats.refunds}`} />

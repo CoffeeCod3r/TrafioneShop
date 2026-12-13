@@ -80,6 +80,8 @@ export type AdminStats = {
   completion: number | null;
   clicks: number;
   clicksBySource: Record<ClickRow["source"], number>;
+  /** Clicks on links from saved results (utm_source of /go): e-mail and PDF. */
+  clicksFromSaved: { email: number; pdf: number };
   clicksPerResult: number | null;
   topProducts: { productId: string; name: string; merchant: string; clicks: number }[];
   priceTest: PriceTestRow[];
@@ -138,6 +140,10 @@ export async function getAdminStats(period: Period): Promise<AdminStats> {
   // Funnel
   const clicksBySource = { free: 0, share: 0, web: 0, "free-web": 0, "paid-web": 0, catalog: 0 } as Record<ClickRow["source"], number>;
   for (const click of clicks) clicksBySource[click.source]++;
+  const clicksFromSaved = {
+    email: clicks.filter((click) => click.utm_source === "email").length,
+    pdf: clicks.filter((click) => click.utm_source === "pdf").length,
+  };
 
   // Top 20 products by clicks
   const productClicks = new Map<string, number>();
@@ -204,6 +210,7 @@ export async function getAdminStats(period: Period): Promise<AdminStats> {
     completion: ratio(results.length, starts.length),
     clicks: clicks.length,
     clicksBySource,
+    clicksFromSaved,
     clicksPerResult: ratio(clicks.length, results.length),
     topProducts,
     priceTest,
