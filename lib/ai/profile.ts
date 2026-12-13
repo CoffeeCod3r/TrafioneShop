@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import { getAnthropic } from "@/lib/ai/anthropic";
+import { flushAiObservability, getAnthropic } from "@/lib/ai/anthropic";
 import { messageCostUsd, promptTokens } from "@/lib/ai/cost";
 import type { Photo, UsageEntry } from "@/lib/services/ai";
 import { CHILD_PHOTO_NOTICE, type ProfileResult, type StyleProfile } from "@/lib/analyze/schema";
@@ -71,6 +71,7 @@ async function callModel(answers: QuizAnswers, photo: Photo | null, usage: Usage
     tool_choice: { type: "tool", name: SAVE_PROFILE_TOOL.name, disable_parallel_tool_use: true },
     messages: [{ role: "user", content }],
   });
+  await flushAiObservability();
 
   usage.push({
     step: "profile",

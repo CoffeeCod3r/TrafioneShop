@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import { getAnthropic } from "@/lib/ai/anthropic";
+import { flushAiObservability, getAnthropic } from "@/lib/ai/anthropic";
 import { messageCostUsd, promptTokens } from "@/lib/ai/cost";
 import { formatAnswers } from "@/lib/ai/profile";
 import type { GiftPick, PicksResult, UsageEntry } from "@/lib/services/ai";
@@ -121,6 +121,7 @@ async function callModel(
     tool_choice: { type: "tool", name: SAVE_PICKS_TOOL.name, disable_parallel_tool_use: true },
     messages: [{ role: "user", content: text }],
   });
+  await flushAiObservability();
 
   usage.push({
     step: "picks",

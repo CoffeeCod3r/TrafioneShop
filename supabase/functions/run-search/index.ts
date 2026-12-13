@@ -15,7 +15,9 @@
 // The photo never reaches this function: only the finished style profile stored on the result is used.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { Anthropic as PostHogAnthropic } from "@posthog/ai/anthropic";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { PostHog } from "posthog-node";
 import { z } from "zod";
 
 import {
@@ -137,9 +139,23 @@ async function reportFailure(job: SearchJob, reason: string): Promise<void> {
 }
 
 async function run(job: SearchJob): Promise<void> {
+  let posthog: PostHog | null = null;
   try {
     const model = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-haiku-5-5";
-    const client = new Anthropic({ apiKey: env("ANTHROPIC_API_KEY"), maxRetries: 0, timeout: 120_000 });
+    const options = { apiKey: env("ANTHROPIC_API_KEY"), maxRetries: 0, timeout: 120_000 };
+    // AI Observability: the key is optional (secret NEXT_PUBLIC_POSTHOG_KEY); without it the plain client is used.
+    const phKey = Deno.env.get("NEXT_PUBLIC_POSTHOG_KEY");
+    if (!phKey) {
+      console.warn(
+        "NEXT_PUBLIC_POSTHOG_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once NEXT_PUBLIC_POSTHOG_KEY is configured",
+      );
+    }
+    // Content stays out of PostHog (the app promises that user data never reaches analytics): metadata only.
+    // To capture prompts and completions set privacyMode to false (https://posthog.com/docs/ai-observability/privacy-mode).
+    posthog = phKey
+      ? new PostHog(phKey, { host: Deno.env.get("NEXT_PUBLIC_POSTHOG_HOST"), privacyMode: true })
+      : null;
+    const client = posthog ? new PostHogAnthropic({ ...options, posthog }) : new Anthropic(options);
     const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -161,6 +177,9 @@ async function run(job: SearchJob): Promise<void> {
       message: error instanceof Error ? error.message.slice(0, 100) : "unknown",
     });
     await reportFailure(job, "crashed");
+  } finally {
+    // Runs inside EdgeRuntime.waitUntil, so nothing waits on this; the bound keeps the function from lingering.
+    await posthog?.shutdown(3000).catch(() => {});
   }
 }
 

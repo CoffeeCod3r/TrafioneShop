@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { z } from "zod";
 
 import { getEnv } from "@/lib/env";
 import { describeErrorDetails, logEvent } from "@/lib/log";
 import { isProductionDeploy } from "@/lib/mode";
+import { flushPostHogLogs, phLog } from "@/lib/posthog-logs";
 import { OFFERS } from "@/lib/offers";
 import { getOffersQuote } from "@/lib/offers-server";
 import { canUsePayments } from "@/lib/payments-gate";
@@ -69,9 +71,13 @@ export async function POST(request: Request) {
           : `${siteUrl}/wynik/${resultId}?platnosc=ok`,
       cancelUrl: `${siteUrl}/wynik/${resultId}`,
     });
+    phLog("info", "checkout session created", { offer });
+    after(flushPostHogLogs);
     return Response.json({ url });
   } catch (error) {
     logEvent("checkout.failed", describeErrorDetails(error));
+    phLog("error", "checkout session failed");
+    after(flushPostHogLogs);
     return Response.json({ error: "Nie udało się rozpocząć płatności. Spróbuj ponownie." }, { status: 500 });
   }
 }
